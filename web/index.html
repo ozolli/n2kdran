@@ -21,12 +21,12 @@
   button { font: inherit; background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
   button:hover { background: #383838; }
   button.current { border-color: #2ECC40; color: #2ECC40; }
-  form .row { display: grid; grid-template-columns: 260px 1fr; align-items: center; gap: 8px; margin: 6px 0; }
+  form .row { display: grid; grid-template-columns: 260px 1fr; align-items: center; gap: 8px; margin: 4px 0; }
   input, select { font: inherit; background: #222; color: #eee; border: 1px solid #555; border-radius: 4px; padding: 4px 6px; }
   input[type=number] { width: 90px; }
   .info { color: #9a9a9a; font-size: 14px; }
   .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
-  fieldset { border: 1px solid #333; border-radius: 6px; margin: 10px 0; }
+  fieldset { border: 1px solid #333; border-radius: 6px; margin: 8px 0; }
   legend { color: #b0b0b0; }
 </style>
 </head>
@@ -51,13 +51,13 @@
           <option value="V">V : vrai</option><option value="M">M : magnétique</option><option value="C">C : route fond (COG) en haut</option>
         </select></div>
       <div class="row"><label for="transducerDepth">Immersion du transducteur (m)</label><input id="transducerDepth" name="transducerDepth" type="number" min="0" max="5" step="0.1"></div>
-      <div class="row"><label for="nightDim">Voile de nuit (%)</label><input id="nightDim" name="nightDim" type="number" min="0" max="90"></div>
+      <div class="row"><label for="nightDim">Atténuation de nuit (%)</label><input id="nightDim" name="nightDim" type="number" min="0" max="90"></div>
     </fieldset>
     <fieldset><legend>AIS : cible dangereuse</legend>
       <div class="row"><label for="aisCpa">CPA sous (NM)</label><input id="aisCpa" name="aisCpa" type="number" min="0.05" max="5" step="0.05"></div>
       <div class="row"><label for="aisTcpa">TCPA sous (min)</label><input id="aisTcpa" name="aisTcpa" type="number" min="1" max="120"></div>
       <div class="row"><label for="aisRange">Portée (NM, 0 = illimitée)</label><input id="aisRange" name="aisRange" type="number" min="0" max="100"></div>
-      <div class="row"><label for="aisStill">Pas d'alarme si la cible est immobile (&lt; 0,5 kn)</label><span><input id="aisStill" name="aisStill" type="checkbox"></span></div>
+      <div class="row"><label for="aisStill" title="Cible à moins de 0,5 kn : suivie, sans alarme">Pas d'alarme si immobile</label><span><input id="aisStill" name="aisStill" type="checkbox"></span></div>
     </fieldset>
     <fieldset><legend>Polaire et sail chart (qtVlm)</legend>
       <div class="row"><label for="polarFile">Polaire (.pol, .csv)</label><span><input id="polarFile" type="file" accept=".pol,.csv,.txt"> <button type="button" id="polarReset">CM50</button></span></div>
