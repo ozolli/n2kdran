@@ -63,7 +63,26 @@ partager » → « Installer la page en tant qu'application », ou
     chromium --app=http://localhost:8090/
 
 
-4. Limites
+4. Écran B&G / Simrad / Lowrance (Navico) — NON ESSAYÉ
+------------------------------------------------------
+Ces écrans affichent des pages web tierces sous forme de tuile, quand une machine
+du réseau les leur annonce. Le relais peut faire cette annonce :
+
+    python3 relay.py --n2k can:can0 --mfd 192.168.1.10
+
+où 192.168.1.10 est l'adresse de CETTE machine sur le réseau de l'écran. Annonce
+toutes les 10 s en UDP 2053, vers 239.2.1.1 (multicast) et le broadcast du
+sous-réseau (/24 par défaut, sinon --mfd 192.168.1.10/16). En Wi-Fi, si la tuile
+n'apparaît pas, ajouter l'adresse de l'écran : --mfd-ecrans 192.168.1.20.
+Service systemd : ligne OPTIONS=--mfd 192.168.1.10 dans ~/.config/n2kdran-web/env.
+
+Format repris du plugin Signal K signalk-mfd-plugin (Navico ne le publie pas). Rien
+n'a été vérifié sur un vrai écran : ni l'apparition de la tuile (certains écrans ne
+l'acceptent que par leur prise Ethernet), ni le navigateur intégré (la page exige
+WebAssembly et WebSocket ; le clavier n'y fonctionne pas).
+
+
+5. Limites
 ----------
 - Les calculs (moyennes 10 min, historique des laylines, dérive) tournent dans la
   page : ils repartent de zéro si on la ferme.

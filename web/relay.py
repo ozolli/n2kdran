@@ -20,6 +20,8 @@ import argparse
 import asyncio
 import base64
 import hashlib
+import ipaddress
+import json
 import os
 import socket
 import struct
@@ -272,6 +274,51 @@ async def handle(reader, writer, args):
     writer.close()
 
 
+# Tuile sur les écrans B&G / Simrad / Lowrance (Navico) : annonce JSON en UDP, toutes
+# les 10 s, vers 239.2.1.1:2053 (format repris de signalk-mfd-plugin, non documenté par
+# Navico ; NON ESSAYÉ sur un vrai écran). Broadcast du sous-réseau en plus (points
+# d'accès Wi-Fi qui perdent le multicast) et, en option, envoi direct aux écrans.
+MFD_GROUP, MFD_PORT = "239.2.1.1", 2053
+
+def mfd_message(ip, http):
+    base = f"http://{ip}:{http}/"
+    return json.dumps({
+        "Version": "1", "Source": "n2kdran", "IP": ip, "FeatureName": "n2kdran",
+        "Text": [{"Language": "en", "Name": "n2kdran", "Description": "Répétiteur NMEA 2000"}],
+        "Icon": base + "icon.png", "URL": base, "OnlyShowOnClientIP": "true",
+        "BrowserPanel": {"Enable": True, "ProgressBarEnable": True,
+                         "MenuText": [{"Language": "en", "Name": "n2kdran"}]},
+    }).encode()
+
+def mfd_socket(ip):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+    s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(ip))
+    try:
+        s.bind((ip, MFD_PORT))
+    except OSError:
+        s.bind((ip, 0))                     # 2053 déjà pris : port quelconque
+    return s
+
+async def mfd_announce(s, iface, http, mfds):
+    ip = str(iface.ip)
+    msg = mfd_message(ip, http)
+    targets = [MFD_GROUP, str(iface.network.broadcast_address)] + mfds
+    print(f"Tuile MFD : {ip} → {', '.join(targets)} (port {MFD_PORT})", flush=True)
+    errs = set()
+    while True:
+        for t in targets:
+            try:
+                s.sendto(msg, (t, MFD_PORT))
+            except OSError as e:            # Wi-Fi coupé… : signalé une fois, on insiste
+                if t not in errs:
+                    errs.add(t)
+                    print(f"Tuile MFD : envoi vers {t} impossible ({e})", file=sys.stderr, flush=True)
+        await asyncio.sleep(10)
+
+
 async def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--n2k", default="10.3.0.2:2700",
@@ -281,7 +328,19 @@ async def main():
     ap.add_argument("--nav", type=int, default=2800, help="port UDP de la navigation qtVlm (0 = aucun)")
     ap.add_argument("--http", type=int, default=8090, help="port de la page (défaut 8090 ; 8080 = interface web de n2k-mux)")
     ap.add_argument("--bind", default="0.0.0.0", help="adresse d'écoute de la page (défaut : toutes)")
+    ap.add_argument("--mfd", metavar="IP[/MASQUE]",
+                    help="annonce une tuile n2kdran aux écrans B&G/Simrad/Lowrance : adresse de CETTE "
+                         "machine sur le réseau de l'écran (masque /24 par défaut ; non essayé)")
+    ap.add_argument("--mfd-ecrans", metavar="IP,…", default="",
+                    help="adresses des écrans : annonce envoyée aussi directement (Wi-Fi)")
     args = ap.parse_args()
+    mfd = None
+    if args.mfd:
+        try:
+            mfd = ipaddress.IPv4Interface(args.mfd if "/" in args.mfd else args.mfd + "/24")
+            mfds = [str(ipaddress.IPv4Address(a.strip())) for a in args.mfd_ecrans.split(",") if a.strip()]
+        except ValueError as e:
+            ap.error(f"--mfd / --mfd-ecrans : {e}")
     # Une liste d'objets source par page : chacune a sa propre connexion.
     items = [i for i in args.n2k.split(",") if i.strip()]
     for i in items:
@@ -298,6 +357,12 @@ async def main():
             await loop.create_datagram_endpoint(NavProtocol, sock=s)
         except OSError as e:
             print(f"UDP {args.nav} : {e} (navigation qtVlm indisponible)", file=sys.stderr)
+    if mfd:
+        try:
+            ms = mfd_socket(str(mfd.ip))
+        except OSError as e:
+            sys.exit(f"--mfd {mfd.ip} : {e} (doit être une adresse de cette machine)")
+        mfd_task = asyncio.create_task(mfd_announce(ms, mfd, args.http, mfds))  # gardée : pas de ramasse-miettes
     srv = await asyncio.start_server(lambda r, w: handle(r, w, args), args.bind, args.http)
     print(f"n2kdran web : http://localhost:{args.http}/  (N2K {args.n2k}, UDP {args.nav})", flush=True)
     async with srv:

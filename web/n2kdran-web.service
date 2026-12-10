@@ -8,6 +8,8 @@
 #     SOURCE=a:2700,b:2700                   liste essayée dans l'ordre
 #   et, si le dossier n'est pas ~/Programmation/n2kdran/web, son chemin :
 #     DIR=/home/<utilisateur>/n2kdran-web
+#   options en plus, ex. tuile sur écran B&G (LISEZMOI § 4) :
+#     OPTIONS=--mfd 192.168.1.10
 #   systemctl --user daemon-reload && systemctl --user enable --now n2kdran-web
 #   loginctl enable-linger $USER    # facultatif : démarre sans session ouverte
 # Page : http://localhost:8090/
@@ -20,8 +22,9 @@ Environment=SOURCE=127.0.0.1:2700
 Environment=HTTP=8090
 Environment=NAV=2800
 Environment=DIR=%h/Programmation/n2kdran/web
+Environment=OPTIONS=
 EnvironmentFile=-%h/.config/n2kdran-web/env
-ExecStart=/usr/bin/python3 -I ${DIR}/relay.py --n2k ${SOURCE} --http ${HTTP} --nav ${NAV}
+ExecStart=/usr/bin/python3 -I ${DIR}/relay.py --n2k ${SOURCE} --http ${HTTP} --nav ${NAV} $OPTIONS
 Restart=always
 RestartSec=5
 

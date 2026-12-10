@@ -463,5 +463,13 @@ a ses propres réglages. « Cases par défaut » rétablit le contenu d'origine 
       au relais (qtVlm propose deux sorties UDP).</li>
 </ul>
 
+<h3>9.6 Sur un écran B&amp;G (non essayé)</h3>
+<p>Les écrans B&amp;G, Simrad et Lowrance (Navico) affichent des pages web tierces sous forme de tuile, quand une machine
+du réseau les leur annonce. Avec <code>--mfd &lt;adresse de la machine du relais&gt;</code>, le relais envoie cette annonce
+toutes les 10 secondes (UDP 2053) ; en Wi-Fi, <code>--mfd-ecrans &lt;adresse de l'écran&gt;</code> l'envoie aussi directement à l'écran.
+Le format est repris d'un plugin Signal K : Navico ne le publie pas. <b>Rien n'a été vérifié sur un vrai écran</b> :
+certains n'acceptent la tuile que par leur prise Ethernet, et leur navigateur intégré, limité, peut ne pas faire
+tourner la page (WebAssembly, clavier inopérant). Détails : <code>LISEZMOI.txt</code>, § 4.</p>
+
 </body>
 </html>
