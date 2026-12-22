@@ -18,8 +18,10 @@ import android.os.PowerManager
  * bouton « Arrêter » pour couper réellement n2kdran.
  *
  * Un service de premier plan n'empêche pas le processeur de s'endormir écran éteint :
- * deux verrous, tenus du début à la fin du service, gardent la réception et les alarmes
- * AIS actives. Coût : la batterie, tant que n2kdran n'est pas arrêté.
+ * un wake lock, tenu du début à la fin du service, garde la réception et les alarmes AIS
+ * actives. Coût : la batterie, tant que n2kdran n'est pas arrêté. Le verrou Wi-Fi n'aide
+ * que sous Android 13. En veille prolongée (Doze : débranché, immobile, écran éteint),
+ * Android peut ignorer le wake lock et couper le réseau, sauf batterie « Sans restriction ».
  */
 class N2kService : Service() {
 
@@ -44,8 +46,8 @@ class N2kService : Service() {
         cpuLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "n2kdran:reception")
             .apply { setReferenceCounted(false); acquire() }
-        // HIGH_PERF : pas d'économie d'énergie du Wi-Fi écran éteint (tablette, Android 13).
-        // Depuis Android 14, remplacé d'office par LOW_LATENCY, sans doute sans effet écran éteint.
+        // HIGH_PERF : pas d'économie d'énergie du Wi-Fi écran éteint, sous Android 13 seulement.
+        // Depuis Android 14, traité comme LOW_LATENCY : sans effet écran éteint ou en arrière-plan.
         wifiLock = applicationContext.getSystemService(WifiManager::class.java)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "n2kdran-reception")
             .apply { setReferenceCounted(false); acquire() }
