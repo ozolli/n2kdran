@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Processeur et Wi-Fi gardés actifs écran éteint (alarmes AIS) ; exigée aussi par WifiLock -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Réception de la diffusion UDP de qtVlm (navigation) -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 

@@ -7,15 +7,24 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.IBinder
+import android.os.PowerManager
 
 /**
  * Service de premier plan : garde le moteur (réception, calculs, historiques)
  * actif quand l'écran n'est pas affiché. Type « connectedDevice » (pas de limite
  * de durée, contrairement à « dataSync »). Notification permanente avec un
  * bouton « Arrêter » pour couper réellement n2kdran.
+ *
+ * Un service de premier plan n'empêche pas le processeur de s'endormir écran éteint :
+ * deux verrous, tenus du début à la fin du service, gardent la réception et les alarmes
+ * AIS actives. Coût : la batterie, tant que n2kdran n'est pas arrêté.
  */
 class N2kService : Service() {
+
+    private lateinit var cpuLock: PowerManager.WakeLock
+    private lateinit var wifiLock: WifiManager.WifiLock
 
     override fun onCreate() {
         super.onCreate()
@@ -24,7 +33,22 @@ class N2kService : Service() {
             NotificationChannel(CHANNEL, "n2kdran actif", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Réception des instruments en arrière-plan"
             })
+        acquireLocks()
         Engine.start(this)
+    }
+
+    /** Sans délai : une veille AIS n'a pas de durée connue ; rendus dans onDestroy(). */
+    @android.annotation.SuppressLint("WakelockTimeout")
+    @Suppress("DEPRECATION")
+    private fun acquireLocks() {
+        cpuLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "n2kdran:reception")
+            .apply { setReferenceCounted(false); acquire() }
+        // HIGH_PERF : pas d'économie d'énergie du Wi-Fi écran éteint (tablette, Android 13).
+        // Depuis Android 14, remplacé d'office par LOW_LATENCY, sans doute sans effet écran éteint.
+        wifiLock = applicationContext.getSystemService(WifiManager::class.java)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "n2kdran-reception")
+            .apply { setReferenceCounted(false); acquire() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -43,6 +67,8 @@ class N2kService : Service() {
 
     override fun onDestroy() {
         if (Engine.running) Engine.stop()
+        if (wifiLock.isHeld) wifiLock.release()
+        if (cpuLock.isHeld) cpuLock.release()
         super.onDestroy()
     }
 
