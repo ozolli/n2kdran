@@ -283,6 +283,7 @@ const Engine = {
   sailChart: null, sailCode: null, sailCandidate: null, sailCandidateT: 0,
   rudHist: [], windHist: [], windLastT: 0,
   aisAcked: new Set(), aisSkipped: new Set(),
+  aisAlertT: 0,               // dernière fois qu'une alerte (même acquittée) était en cours
   aisCpaM: 0.5 * 1852, aisTcpaS: 20 * 60, aisRangeM: 15 * 1852,
 
   async applySettings() {
@@ -365,27 +366,31 @@ const Engine = {
       while (this.windHist.length && now - this.windHist[0].t > WIND_HISTORY_MS) this.windHist.shift();
     }
     this.updateSail(now, ok('TWA'), ok('TWS'));
-    const skip = [...this.aisSkipped];
     const mobs = c.aisMobs(now);
     if (mobs.length) {
       this.distressAlarm(now, mobs.find(m => !this.aisAcked.has(m.mmsi)) || null);
       this.dangerBeep(now, null);
     } else {
-      const distress = c.aisDistress(now, [...this.aisAcked]);
-      let threat = c.aisThreat(now, this.aisCpaM, this.aisTcpaS, this.aisRangeM, skip);
-      if (threat && threat.level !== 2) threat = null;
-      if (this.aisAcked.size && !c.aisDistress(now) &&
-          (c.aisThreat(now, this.aisCpaM, this.aisTcpaS, this.aisRangeM) || {}).level !== 2) {
-        this.aisAcked.clear(); this.aisSkipped.clear();         // plus aucune alerte : réarmement
+      // Cibles acquittées exclues de la recherche : elles ne masquent pas les autres.
+      const distress = c.aisDistress(now, this.aisAcked);
+      const threat = c.aisThreat(now, this.aisCpaM, this.aisTcpaS, this.aisRangeM, this.aisAcked);
+      if (this.aisAcked.size) {
+        if (c.aisDistress(now) ||
+            (c.aisThreat(now, this.aisCpaM, this.aisTcpaS, this.aisRangeM) || {}).level === 2) this.aisAlertT = now;
+        else if (now - this.aisAlertT >= AIS_REARM_MS) {
+          this.aisAcked.clear(); this.aisSkipped.clear();       // plus aucune alerte : réarmement
+        }
       }
       this.distressAlarm(now, distress);
-      this.dangerBeep(now, threat && !this.aisAcked.has(threat.mmsi) ? threat : null);
+      this.dangerBeep(now, threat && threat.level === 2 ? threat : null);
     }
   },
 
   /** Appui sur le point rouge : acquitte, ou passe à la suivante si déjà acquittée (sauf MOB). */
   aisTap(mmsi) {
-    const mob = this.core.aisMobs(performance.now()).some(t => t.mmsi === mmsi);
+    const now = performance.now();
+    const mob = this.core.aisMobs(now).some(t => t.mmsi === mmsi);
+    this.aisAlertT = now;
     if (this.aisAcked.has(mmsi)) { if (!mob) this.aisSkipped.add(mmsi); }
     else this.aisAcked.add(mmsi);
   },
@@ -429,6 +434,9 @@ const Engine = {
   },
 };
 const WIND_HISTORY_MS = 600000;
+// Réarmement des alertes acquittées après un calme durable : un CPA qui oscille autour du
+// seuil ne refait pas sonner.
+const AIS_REARM_MS = 60000;
 
 async function fetchText(url) {
   const r = await fetch(url);
@@ -585,11 +593,14 @@ class Dashboard {
     c.textBaseline = 'alphabetic';
     const now = performance.now();
     const core = this.core;
-    const skip = [...Engine.aisSkipped];
-    this.aisThreat = core.aisThreat(now, this.aisCpaNm * 1852, this.aisTcpaMin * 60, this.aisRangeNm * 1852, skip);
+    // Alerte non acquittée d'abord (celle qui sonne), sinon cible acquittée mais pas passée.
+    const skip = Engine.aisSkipped, acked = Engine.aisAcked;
+    const threat = s => core.aisThreat(now, this.aisCpaNm * 1852, this.aisTcpaMin * 60, this.aisRangeNm * 1852, s);
+    const fresh = threat(acked);
+    this.aisThreat = fresh && fresh.level === 2 ? fresh : threat(skip);
     this.aisMobs = core.aisMobs(now);
     this.aisMob = this.aisMobs.length > 0;
-    this.aisDistress = this.aisMobs[0] || core.aisDistress(now, skip) || core.aisDistress(now);
+    this.aisDistress = this.aisMobs[0] || core.aisDistress(now, acked) || core.aisDistress(now, skip) || core.aisDistress(now);
     this.drawColumn(this.columns[0], 0);
     this.drawColumn(this.columns[this.wpActive() ? 2 : 1], VW - 240);
     this.drawRose();

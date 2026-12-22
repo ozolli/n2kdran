@@ -1497,6 +1497,40 @@ static void test_ais(void)
     n2k_destroy(c);
 }
 
+/* AIS : heure de lecture antérieure à la réception (deux threads), et dérive bornée
+ * d'une alerte de détresse qui n'émet plus. */
+static void test_ais_age(void)
+{
+    n2k_ctx *c = n2k_create();
+    n2k_ais_target t;
+    uint64_t now = 10000;
+    const double lat0 = 47.0, lon0 = -3.0, nm_lat = 1.0 / 60.0;
+    uint8_t pos[8], cs[8] = { 0xFF, 0xFC, 0, 0, 0xF4, 0x01, 0xFF, 0xFF };
+    put32(pos, (uint32_t)(int32_t)lround(lat0 * 1e7));
+    put32(pos + 4, (uint32_t)(int32_t)lround(lon0 * 1e7));
+    n2k_feed_frame(c, 0x09F80102u, pos, 8, now);
+    n2k_feed_frame(c, 0x09F80202u, cs, 8, now);
+    ais_pos(c, 227000001, lat0 + nm_lat, lon0, 180, 5, 0, now);
+    CHECK(n2k_ais_threat(c, now - 1, 926, 1200, 0, NULL, 0, &t) == 2);
+    CHECK(t.age_ms == 0);
+    CHECK_NEAR(t.range, 1852, 2);
+    CHECK(n2k_ais_count(c, now - 1) == 1);
+    /* MOB AIS dérivant à 0,8 m/s vers l'Est, puis muet. */
+    ais_pos(c, 972000001, lat0, lon0, 90, 0.8, 14, now);
+    CHECK(n2k_ais_distress(c, now - 1, NULL, 0, &t) == 972);
+    CHECK(t.age_ms == 0);
+    CHECK_NEAR(t.range, 0, 1);
+    const uint64_t dt[] = { 60000, 120000, 1800000, 7200000 };
+    const double d[] = { 48, 96, 96, 96 };
+    for (int i = 0; i < 4; i++) {
+        n2k_feed_frame(c, 0x09F80102u, pos, 8, now + dt[i]);
+        CHECK(n2k_ais_distress(c, now + dt[i], NULL, 0, &t) == 972);
+        CHECK_NEAR(t.range, d[i], 1);
+        CHECK(t.age_ms == dt[i]);                       /* l'âge, lui, n'est pas borné */
+    }
+    n2k_destroy(c);
+}
+
 /* Capture réelle à quai : cibles AIS décodées, sans menace (pas de route). */
 static void test_ais_capture(const char *path)
 {
@@ -1531,6 +1565,7 @@ int main(int argc, char **argv)
     test_wp_name_accents();
     test_ais();
     test_ais_still();
+    test_ais_age();
     if (argc >= 2) {
         char a[512], b[512];
         snprintf(a, sizeof a, "%s/sim-30s.ydraw", argv[1]);

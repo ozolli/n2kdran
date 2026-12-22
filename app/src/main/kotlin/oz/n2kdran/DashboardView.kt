@@ -119,14 +119,17 @@ class DashboardView(context: Context, private val core: N2kCore) :
         canvas.translate((width - VW * s) / 2f, (height - VH * s) / 2f)
         canvas.scale(s, s)
         val now = SystemClock.elapsedRealtime()
-        // Cibles passées (2e appui sur le point) sautées ; balise passée seule : reste affichée.
+        // Alerte non acquittée d'abord (celle qui sonne), sinon cible acquittée mais pas
+        // passée (2e appui sur le point) ; balise passée seule : reste affichée.
         val skip = Engine.aisSkipped.toList()
-        aisThreat = core.aisThreat(now, aisCpaNm * 1852.0, aisTcpaMin * 60.0, aisRangeNm * 1852.0, skip)
+        val acked = Engine.aisAcked.toList()
+        fun threat(s: List<Long>) = core.aisThreat(now, aisCpaNm * 1852.0, aisTcpaMin * 60.0, aisRangeNm * 1852.0, s)
+        aisThreat = threat(acked)?.takeIf { it.level == 2 } ?: threat(skip)
         // Homme à la mer : bandeau permanent (jusqu'à l'arrêt de l'appli), un point par
         // MOB, autres alertes AIS coupées. Sinon balise passée seule : reste affichée.
         aisMobs = core.aisMobs(now)
         aisMob = aisMobs.isNotEmpty()
-        aisDistress = aisMobs.firstOrNull() ?: core.aisDistress(now, skip) ?: core.aisDistress(now)
+        aisDistress = aisMobs.firstOrNull() ?: core.aisDistress(now, acked) ?: core.aisDistress(now, skip) ?: core.aisDistress(now)
         drawColumn(canvas, columns[0], 0f)
         drawColumn(canvas, columns[if (wpActive()) 2 else 1], VW - 240f)
         drawRose(canvas)

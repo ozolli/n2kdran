@@ -266,7 +266,8 @@ void n2k_set_ais_ignore_still(n2k_ctx *ctx, int on);
  * mode test ignorées. Sans position du bateau ou de l'alerte : range, bearing = NaN. */
 #define N2K_MOB_N2K 127233
 /* Un homme à la mer (MOB AIS 972… actif ou 127233 actif) reste signalé jusqu'à
- * n2k_ais_reset, même sans nouveau message ou avec un statut inactif ensuite. */
+ * n2k_ais_reset, même sans nouveau message ou avec un statut inactif ensuite.
+ * Position extrapolée au plus 2 min après le dernier message, puis figée. */
 void n2k_ais_reset(n2k_ctx *ctx);
 int n2k_ais_distress(const n2k_ctx *ctx, uint64_t now_ms, const uint32_t *skip, int nskip,
                      n2k_ais_target *out);

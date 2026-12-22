@@ -265,12 +265,23 @@ static int own_state(const n2k_ctx *ctx, uint64_t now, double *lat, double *lon,
     return 1;
 }
 
+/* Âge de la dernière position (ms). `now` peut être antérieur à la réception : l'appelant
+ * lit l'heure, puis un autre thread pousse une position avant l'appel → âge 0. */
+static uint64_t age_ms(const n2k_ais_slot *s, uint64_t now)
+{
+    return now > s->t ? now - s->t : 0;
+}
+
 /* Remplit `out` pour la cible `s` : position relative (m, plan local), relèvement,
- * distance, CPA et TCPA. La cible est extrapolée à `now` avec sa route et sa vitesse. */
+ * distance, CPA et TCPA. La cible est extrapolée à `now` avec sa route et sa vitesse ;
+ * une alerte de détresse (mémorisée sans limite si MOB), au plus N2K_AIS_DR_MS. */
 static void relative(const n2k_ais_slot *s, uint64_t now, double lat, double lon,
                      double ve, double vn, n2k_ais_target *out)
 {
-    double age = (double)(now - s->t) / 1000.0;
+    uint64_t dr = age_ms(s, now);
+    if ((s->mob || distress_mmsi(s->mmsi)) && dr > N2K_AIS_DR_MS)
+        dr = N2K_AIS_DR_MS;
+    double age = (double)dr / 1000.0;
     double tve = s->sog * sin(s->cog), tvn = s->sog * cos(s->cog);
     double m_deg = 60.0 * 1852.0;
     double x = (s->lon - lon) * m_deg * cos(lat * N2K_PI / 180.0) + tve * age;
@@ -293,7 +304,7 @@ static void relative(const n2k_ais_slot *s, uint64_t now, double lat, double lon
         out->tcpa = 0;
         out->cpa = out->range;
     }
-    out->age_ms = now - s->t;
+    out->age_ms = age_ms(s, now);
     out->est = s->est;
 }
 
@@ -307,7 +318,7 @@ static int skipped(uint32_t mmsi, const uint32_t *skip, int nskip)
 
 static int fresh(const n2k_ais_slot *s, uint64_t now)
 {
-    return s->mmsi && s->t && now >= s->t && now - s->t <= N2K_AIS_TTL_MS;
+    return s->mmsi && s->t && age_ms(s, now) <= N2K_AIS_TTL_MS;
 }
 
 int n2k_ais_threat(const n2k_ctx *ctx, uint64_t now, double cpa_max, double tcpa_max,
@@ -361,7 +372,7 @@ int n2k_ais_distress(const n2k_ctx *ctx, uint64_t now, const uint32_t *skip, int
             t.mmsi = s->mmsi;
             memcpy(t.name, s->name, sizeof t.name);
             t.range = t.bearing = t.cpa = t.tcpa = NAN;
-            t.age_ms = now - s->t;
+            t.age_ms = age_ms(s, now);
         }
         /* Homme à la mer (MOB AIS ou 127233) d'abord, puis la plus proche. */
         int mob = kind == 972 || kind == N2K_MOB_N2K;

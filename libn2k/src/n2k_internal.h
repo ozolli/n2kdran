@@ -51,6 +51,7 @@ typedef struct {
 
 #define N2K_AIS_MAX     128             /* cibles AIS suivies */
 #define N2K_AIS_TTL_MS  360000          /* cible oubliée sans position depuis 6 min */
+#define N2K_AIS_DR_MS   120000          /* détresse : position extrapolée au plus 2 min après le dernier message */
 #define N2K_AIS_TEST_MS 600000          /* balise annoncée en test : ignorée 10 min */
 #define N2K_AIS_MIN_REL (0.5 * 1852.0 / 3600.0)   /* vitesse relative minimale (m/s) */
 

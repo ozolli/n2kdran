@@ -139,7 +139,7 @@ object Engine {
         val iTwd = core.idx("TWD")
         val v = DoubleArray(core.names.size)
         val st = ByteArray(core.names.size)
-        scope?.launch {
+        scope?.launch { try {
             while (isActive) {
                 val now = SystemClock.elapsedRealtime()
                 core.snapshotInto(now, v, st)
@@ -157,8 +157,6 @@ object Engine {
                         windHist.removeFirst()
                 }
                 updateSail(now, ok(iTwa), ok(iTws))
-                // Cibles passées sautées ; cibles acquittées muettes.
-                val skip = aisSkipped.toList()
                 // Homme à la mer : toutes les autres alertes AIS sont coupées ; la
                 // sonnerie continue tant qu'un MOB n'est pas acquitté.
                 val mobs = core.aisMobs(now)
@@ -166,18 +164,23 @@ object Engine {
                     distressAlarm(now, mobs.firstOrNull { it.mmsi !in aisAcked })
                     dangerBeep(now, null)
                 } else {
-                    val distress = core.aisDistress(now, aisAcked.toList())
-                    val threat = core.aisThreat(now, aisCpaM, aisTcpaS, aisRangeM, skip)?.takeIf { it.level == 2 }
-                    if (aisAcked.isNotEmpty() && core.aisDistress(now) == null &&
-                        core.aisThreat(now, aisCpaM, aisTcpaS, aisRangeM)?.level != 2) {
-                        aisAcked.clear(); aisSkipped.clear()   // plus aucune alerte : réarmement
+                    // Cibles acquittées exclues de la recherche : elles ne masquent pas les autres.
+                    val acked = aisAcked.toList()
+                    val distress = core.aisDistress(now, acked)
+                    val threat = core.aisThreat(now, aisCpaM, aisTcpaS, aisRangeM, acked)?.takeIf { it.level == 2 }
+                    if (acked.isNotEmpty()) {
+                        if (core.aisDistress(now) != null ||
+                            core.aisThreat(now, aisCpaM, aisTcpaS, aisRangeM)?.level == 2) aisAlertT = now
+                        else if (now - aisAlertT >= AIS_REARM_MS) {
+                            aisAcked.clear(); aisSkipped.clear()   // plus aucune alerte : réarmement
+                        }
                     }
                     distressAlarm(now, distress)
-                    dangerBeep(now, threat?.takeIf { it.mmsi !in aisAcked })
+                    dangerBeep(now, threat)
                 }
                 delay(200)
             }
-        }
+        } finally { silence() } }                   // arrêt pendant une alarme : volume rendu
     }
 
     // --- Alarme sonore des balises de détresse AIS (SART, MOB, EPIRB) ---
@@ -191,21 +194,26 @@ object Engine {
      *  son, de bandeau ni de couronne pulsante, la cible reste affichée. */
     val aisAcked: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** MMSI passés (2e appui) : sautés, on affiche la cible suivante. Les deux
-     *  ensembles sont vidés quand plus aucune alerte n'est en cours. */
+     *  ensembles sont vidés après AIS_REARM_MS sans aucune alerte. */
     val aisSkipped: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** Dernière fois qu'une alerte (même acquittée) était en cours. Le réarmement attend un
+     *  calme durable : un CPA qui oscille autour du seuil ne refait pas sonner. */
+    @Volatile private var aisAlertT = 0L
+    private const val AIS_REARM_MS = 60_000L
 
     /** Appui sur le point rouge d'une cible : acquitte, ou passe à la suivante si déjà acquittée. */
     fun aisTap(mmsi: Long) {
-        val mob = core.aisMobs(SystemClock.elapsedRealtime()).any { it.mmsi == mmsi }
+        val now = SystemClock.elapsedRealtime()
+        val mob = core.aisMobs(now).any { it.mmsi == mmsi }
+        aisAlertT = now
         if (!aisAcked.add(mmsi) && !mob) aisSkipped += mmsi   // MOB : acquittement du son seulement
     }
 
     private fun distressAlarm(now: Long, d: N2kCore.AisTarget?) {
         if (d == null) {
-            if (tone != null) {
-                tone?.release(); tone = null
-                restoreAlarmVolume()
-            }
+            tone?.release(); tone = null
+            restoreAlarmVolume()                     // sans effet si le volume n'a pas été modifié
             return
         }
         if (now - alarmLastT < ALARM_PERIOD_MS) return
@@ -262,6 +270,12 @@ object Engine {
         try {
             audio()?.setStreamVolume(android.media.AudioManager.STREAM_ALARM, v, 0)
         } catch (e: SecurityException) { }
+    }
+
+    /** Coupe tout son et rend le volume « alarme » (fin de l'échantillonnage). */
+    private fun silence() {
+        distressAlarm(0L, null)
+        beepTone?.release(); beepTone = null
     }
 
     /** Copie de l'historique du vent (du plus ancien au plus récent). */
