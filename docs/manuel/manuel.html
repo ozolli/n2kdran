@@ -119,10 +119,10 @@ de barre ne sont pas perdus. Une notification permanente « n2kdran actif » le 
 <p>Pour arrêter réellement n2kdran (et économiser la batterie), utiliser le bouton <b>Arrêter</b> de cette
 notification. Au premier lancement, accepter l'autorisation d'afficher les notifications.</p>
 <p><b>Écran éteint</b>, n2kdran garde le processeur actif et les alarmes sonnent (§ 3.5 et 3.9), mais le Wi-Fi de l'appareil
-peut ne livrer les données que par à-coups : sur la SP10X (Android 16) sur batterie, seules quelques lignes passent à chaque reconnexion.
+peut ne livrer les données que par à-coups : sur la SP10X (Android 16), branchée ou non, seules quelques lignes passent à chaque reconnexion.
 Une alerte AIS ou MOB peut alors arriver en retard ou être manquée ; l'alarme de perte de données (§ 3.5) signale cette réception hachée.</p>
 <div class="note"><b>Pour une veille</b> : laisser n2kdran affiché (il garde l'écran allumé), en mode nuit (§ 4.1), appareil branché.
-Ne pas éteindre l'écran de la SP10X sur batterie. Sur un autre appareil, s'il faut éteindre l'écran, garder l'appareil branché et régler la batterie de n2kdran sur « Sans restriction » dans les
+<b>Ne jamais veiller écran éteint avec la SP10X, même branchée.</b> Sur un autre appareil, s'il faut éteindre l'écran, garder l'appareil branché et régler la batterie de n2kdran sur « Sans restriction » dans les
 paramètres Android de l'application : débranché et immobile, Android peut sinon couper le réseau.</div>
 
 <h2>3. L'écran principal</h2>
@@ -408,7 +408,7 @@ Les noms sont ceux du cœur de calcul ; par exemple, DTW y est la distance direc
   <li><b>Dérive et laylines</b> : à observer sur un vrai virement (la zone floue doit se resserrer).</li>
   <li><b>AIS</b> : vérifier le volume « alarme » de la tablette et le réglage « Ne pas déranger » ; la case AIS doit suivre
       le CPA et le TCPA affichés par qtVlm pour la même cible.</li>
-  <li><b>Alarmes écran éteint</b> : <b>sur batterie, ne pas veiller écran éteint avec la SP10X</b> (§ 2.5). Autre appareil : éteindre l'écran
+  <li><b>Alarmes écran éteint</b> : <b>ne jamais veiller écran éteint avec la SP10X, même branchée</b> (§ 2.5). Autre appareil : éteindre l'écran
       deux minutes au port, source en marche ; l'alarme de perte de données ne doit pas sonner.</li>
   <li><b>Courant calculé</b> : sa qualité dépend directement de l'étalonnage du loch.</li>
   <li><b>Polaire</b> : les cibles, les couleurs et les laylines n'ont de sens que si la polaire correspond au bateau et à sa configuration.</li>
