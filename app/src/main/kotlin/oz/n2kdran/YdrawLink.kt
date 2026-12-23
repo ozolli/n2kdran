@@ -20,6 +20,7 @@ import java.net.Socket
 class YdrawLink(
     private val core: N2kCore, private val host: String, private val port: Int,
     private val onConnected: (() -> Unit)? = null,   // appelé à chaque connexion établie
+    private val onLine: ((Long) -> Unit)? = null,    // appelé à chaque ligne (horloge elapsedRealtime)
 ) {
 
     enum class State { CONNECTING, CONNECTED, DISCONNECTED }
@@ -52,6 +53,7 @@ class YdrawLink(
                             if (!isActive) break                    // annulé pendant la lecture
                             val now = SystemClock.elapsedRealtime()
                             lastLineMs = now
+                            onLine?.invoke(now)
                             core.feed(line, now)
                         }
                     }

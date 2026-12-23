@@ -119,10 +119,10 @@ de barre ne sont pas perdus. Une notification permanente « n2kdran actif » le 
 <p>Pour arrêter réellement n2kdran (et économiser la batterie), utiliser le bouton <b>Arrêter</b> de cette
 notification. Au premier lancement, accepter l'autorisation d'afficher les notifications.</p>
 <p><b>Écran éteint</b>, n2kdran garde le processeur actif et les alarmes sonnent (§ 3.5 et 3.9), mais le Wi-Fi de l'appareil
-peut ne livrer les données que par à-coups : sur la SP10X (Android 16), des trous d'une dizaine de secondes ont été mesurés.
-Une alarme peut donc arriver en retard d'autant, et le bip d'une cible dangereuse s'interrompre par moments.</p>
+peut ne livrer les données que par à-coups : sur la SP10X (Android 16) sur batterie, seules quelques lignes passent à chaque reconnexion.
+Une alerte AIS ou MOB peut alors arriver en retard ou être manquée ; l'alarme de perte de données (§ 3.5) signale cette réception hachée.</p>
 <div class="note"><b>Pour une veille</b> : laisser n2kdran affiché (il garde l'écran allumé), en mode nuit (§ 4.1), appareil branché.
-S'il faut éteindre l'écran, garder l'appareil branché et régler la batterie de n2kdran sur « Sans restriction » dans les
+Ne pas éteindre l'écran de la SP10X sur batterie. Sur un autre appareil, s'il faut éteindre l'écran, garder l'appareil branché et régler la batterie de n2kdran sur « Sans restriction » dans les
 paramètres Android de l'application : débranché et immobile, Android peut sinon couper le réseau.</div>
 
 <h2>3. L'écran principal</h2>
@@ -200,10 +200,10 @@ ce courant calculé contient aussi la dérive du bateau.</p>
   <tr><td>qtVlm</td><td><span class="g">vert</span> : navigation reçue · gris : rien depuis 5 s (normal si qtVlm ne navigue pas vers un WP)</td></tr>
 </table>
 
-<p><b>Perte de données N2K.</b> Sans données, aucune alarme AIS ne peut se déclencher. Si plus rien n'arrive de la source N2K
-pendant 30 s, la tablette sonne (deux sons brefs toutes les 3 s, au volume « alarme » tel qu'il est réglé) et un bandeau orange
-clignote au centre de la rose. Un appui n'importe où sur l'écran coupe le son et le bandeau ; l'alarme se réarme dès que les données reviennent.
-Elle passe après l'alarme d'une balise de détresse.</p>
+<p><b>Perte de données N2K.</b> Sans données, aucune alarme AIS ne peut se déclencher. Si la source N2K se tait pendant 30 s, ou si
+ses silences cumulent 30 s sur la dernière minute (réception hachée), la tablette sonne (deux sons brefs toutes les 3 s, au volume
+« alarme » réglé) et un bandeau orange clignote au centre de la rose. Un appui sur l'écran coupe le son et le bandeau.
+L'alarme s'arrête et se réarme après 10 s de réception continue ; elle passe après celle d'une balise de détresse.</p>
 <figure><img src="img/perte-donnees.png" alt="Perte de données N2K">
 <figcaption>Plus de données N2K : toucher l'écran pour couper le son</figcaption></figure>
 <div class="note">Cette alarme surveille le flux entier : elle ne signale pas la panne du seul récepteur AIS si d'autres instruments
@@ -408,8 +408,8 @@ Les noms sont ceux du cœur de calcul ; par exemple, DTW y est la distance direc
   <li><b>Dérive et laylines</b> : à observer sur un vrai virement (la zone floue doit se resserrer).</li>
   <li><b>AIS</b> : vérifier le volume « alarme » de la tablette et le réglage « Ne pas déranger » ; la case AIS doit suivre
       le CPA et le TCPA affichés par qtVlm pour la même cible.</li>
-  <li><b>Alarmes écran éteint</b> : essayées sur la SP10X branchée, pendant quelques minutes seulement. Sur batterie ou pour une nuit entière,
-      les vérifier avant de s'y fier (couper la source N2K une minute : l'alarme de perte de données doit sonner).</li>
+  <li><b>Alarmes écran éteint</b> : <b>sur batterie, ne pas veiller écran éteint avec la SP10X</b> (§ 2.5). Autre appareil : éteindre l'écran
+      deux minutes au port, source en marche ; l'alarme de perte de données ne doit pas sonner.</li>
   <li><b>Courant calculé</b> : sa qualité dépend directement de l'étalonnage du loch.</li>
   <li><b>Polaire</b> : les cibles, les couleurs et les laylines n'ont de sens que si la polaire correspond au bateau et à sa configuration.</li>
 </ul>

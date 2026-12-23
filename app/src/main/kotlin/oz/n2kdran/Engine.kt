@@ -61,7 +61,7 @@ object Engine {
         val s = Settings(ctx)
         stopLinks()
         val h = hostOverride ?: s.host; val p = s.port
-        if (h != host || p != port) dataT = 0L       // autre source : surveillée dès sa 1re donnée
+        if (h != host || p != port) lossWatch.reset() // autre source : surveillée dès sa 1re donnée
         host = h; port = p
         core.setStaleMs(s.staleS * 1000)
         core.setAisIgnoreStill(s.aisIgnoreStill)
@@ -83,7 +83,7 @@ object Engine {
             "voiles : ${e.message}"
         }
         sailCode = null; sailCandidate = null
-        link = YdrawLink(core, h, p, onConnected = { s.addRecentSource(h, p) }).also { it.start(sc) }
+        link = YdrawLink(core, h, p, onConnected = { s.addRecentSource(h, p) }, onLine = lossWatch::line).also { it.start(sc) }
         navUdp = NavUdpLink(ctx, core, s.navPort, s.navRelayPort).also { it.start(sc) }
     }
 
@@ -93,7 +93,7 @@ object Engine {
         stopLinks()
         core.aisReset()                              // fin des alertes MOB mémorisées
         aisAcked.clear(); aisSkipped.clear()
-        dataT = 0L
+        lossWatch.reset()
         scope?.cancel()
         scope = null
         onStopped?.invoke()
@@ -257,23 +257,21 @@ object Engine {
         android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
     } catch (e: RuntimeException) { null }
 
-    // --- Perte de données N2K : plus une ligne reçue depuis LOSS_MS ---
+    // --- Perte de données N2K : coupure de 30 s, ou réception hachée (LossWatch) ---
     // Sans données, aucune alarme AIS ne peut se déclencher : il faut le dire, écran éteint
-    // compris. Écran éteint, le Wi-Fi de la tablette a couramment des trous d'une dizaine de
-    // secondes : le seuil est au-delà. Volume « alarme » réglé (pas forcé au maximum).
-    private const val LOSS_MS = 30_000L
+    // compris. Volume « alarme » réglé (pas forcé au maximum).
+    private val lossWatch = LossWatch()
     private const val LOSS_PERIOD_MS = 3_000L
-    /** Dernière ligne reçue de la source actuelle ; 0 = aucune, donc rien à surveiller. */
-    @Volatile private var dataT = 0L
     @Volatile private var lossAcked = false
     @Volatile private var lossRinging = false
     private var lossTone: android.media.ToneGenerator? = null
     private var lossLastT = 0L
 
-    /** Durée de la coupure (ms) tant qu'elle n'est pas acquittée, sinon null. */
-    fun lossAge(): Long? = if (lossRinging) SystemClock.elapsedRealtime() - dataT else null
+    /** Perte de données non acquittée : (silence en cours, trous sur la dernière minute) en ms, sinon null. */
+    fun lossInfo(): Pair<Long, Long>? = if (!lossRinging) null
+        else SystemClock.elapsedRealtime().let { lossWatch.silenceMs(it) to lossWatch.holesMs(it) }
 
-    /** Coupe l'alarme de perte de données jusqu'au retour des données ; faux si elle ne sonne pas. */
+    /** Coupe l'alarme de perte de données jusqu'au retour d'une réception continue ; faux si elle ne sonne pas. */
     fun lossTap(): Boolean {
         if (!lossRinging) return false
         lossAcked = true; lossRinging = false
@@ -281,8 +279,7 @@ object Engine {
     }
 
     private fun lossAlarm(now: Long) {
-        link?.lastLineMs?.let { if (it > dataT) dataT = it }
-        val lost = dataT != 0L && now - dataT >= LOSS_MS
+        val lost = lossWatch.check(now)
         if (!lost) lossAcked = false
         // La sonnerie de détresse passe avant.
         lossRinging = lost && !lossAcked && tone == null

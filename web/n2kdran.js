@@ -267,6 +267,31 @@ class SailChart {
   }
 }
 
+/** Surveillance de la réception N2K, coupure franche ou hachée (portage de LossWatch.kt) :
+ *  alerte quand les silences de plus de HOLE_MS cumulent LOSS_MS sur la dernière WINDOW_MS,
+ *  fin après STEADY_MS de réception sans trou. */
+const HOLE_MS = 2000, WINDOW_MS = 60000, LOSS_MS = 30000, STEADY_MS = 10000;
+class LossWatch {
+  constructor() { this.holes = []; this.last = null; this.flowT = 0; this.lost = false; }
+  line(now) {
+    if (this.last === null) this.flowT = now;
+    else if (now - this.last > HOLE_MS) { this.holes.push([this.last, now]); this.flowT = now; }
+    this.last = now;
+  }
+  silenceMs(now) { return this.last === null ? 0 : Math.max(0, now - this.last); }
+  holesMs(now) {
+    const from = now - WINDOW_MS, open = this.silenceMs(now);
+    while (this.holes.length && this.holes[0][1] <= from) this.holes.shift();
+    return this.holes.reduce((s, [a, b]) => s + b - Math.max(a, from), 0) +
+      (open > HOLE_MS ? Math.min(open, WINDOW_MS) : 0);
+  }
+  check(now) {
+    if (this.lost && this.silenceMs(now) <= HOLE_MS && now - this.flowT >= STEADY_MS) { this.lost = false; this.holes = []; }
+    if (this.holesMs(now) >= LOSS_MS) this.lost = true;
+    return this.lost;
+  }
+}
+
 // ============================================================================
 // Moteur : liaisons, historiques, voilure, alarmes AIS (portage d'Engine.kt)
 // ============================================================================
@@ -284,7 +309,7 @@ const Engine = {
   rudHist: [], windHist: [], windLastT: 0,
   aisAcked: new Set(), aisSkipped: new Set(),
   aisAlertT: 0,               // dernière fois qu'une alerte (même acquittée) était en cours
-  lossAcked: false, lossRinging: false, lossLastT: 0,   // perte de données N2K
+  lossWatch: new LossWatch(), lossAcked: false, lossRinging: false, lossLastT: 0,   // perte de données N2K
   aisCpaM: 0.5 * 1852, aisTcpaS: 20 * 60, aisRangeM: 15 * 1852,
 
   async applySettings() {
@@ -335,6 +360,7 @@ const Engine = {
       }
       this.n2kState = 'CONNECTED';
       this.lastLineMs = now;
+      this.lossWatch.line(now);
       this.core.feed(text, now, false);
     }, up => { this.wsUp = up; this.n2kState = up ? 'CONNECTING' : 'DISCONNECTED'; if (!up) this.lastError = 'relais injoignable'; });
     open('/nav', text => {
@@ -427,17 +453,17 @@ const Engine = {
     this.tone([[1600, 0, 0.2], [1600, 0.4, 0.2]], 0.6, 0.25);
   },
 
-  /** Plus une ligne N2K depuis LOSS_MS (jamais reçue : rien à surveiller) : sans données,
+  /** Coupure de 30 s ou réception hachée (LossWatch ; jamais reçue : rien à surveiller) : sans données,
    *  aucune alarme AIS ne peut se déclencher. La sonnerie de détresse passe avant. */
   lossAlarm(now) {
-    const lost = this.lastLineMs !== 0 && now - this.lastLineMs >= LOSS_MS;
+    const lost = this.lossWatch.check(now);
     if (!lost) this.lossAcked = false;
     this.lossRinging = lost && !this.lossAcked && !this.alarmOn;
     if (!this.lossRinging || now - this.lossLastT < 3000) return;
     this.lossLastT = now;
     this.tone([[900, 0, 0.33], [600, 0.4, 0.33]], 0.8, 0.25);
   },
-  /** Coupe l'alarme de perte de données jusqu'au retour des données ; faux si elle ne sonne pas. */
+  /** Coupe l'alarme de perte de données jusqu'au retour d'une réception continue ; faux si elle ne sonne pas. */
   lossTap() {
     if (!this.lossRinging) return false;
     this.lossAcked = true; this.lossRinging = false;
@@ -456,7 +482,6 @@ const WIND_HISTORY_MS = 600000;
 // Réarmement des alertes acquittées après un calme durable : un CPA qui oscille autour du
 // seuil ne refait pas sonner.
 const AIS_REARM_MS = 60000;
-const LOSS_MS = 30000;        // perte de données N2K signalée après ce silence
 
 async function fetchText(url) {
   const r = await fetch(url);
@@ -633,7 +658,7 @@ class Dashboard {
     const d = this.aisDistress;
     const banner = d && (this.aisMob || !Engine.aisAcked.has(d.mmsi));
     if (banner) this.drawDistress(d);
-    if (Engine.lossRinging) this.drawLoss(now - Engine.lastLineMs, banner ? BAN_B + 15 : CY - 65);
+    if (Engine.lossRinging) this.drawLoss(Engine.lossWatch.silenceMs(now), Engine.lossWatch.holesMs(now), banner ? BAN_B + 15 : CY - 65);
     c.setTransform(1, 0, 0, 1, 0, 0);
     if (this.dim > 0) { c.fillStyle = `rgba(0,0,0,${this.dim})`; c.fillRect(0, 0, w, h); }
   }
@@ -752,13 +777,15 @@ class Dashboard {
   }
 
   /** Perte de données N2K : bandeau orange clignotant, sous celui de détresse s'il y en a un. */
-  drawLoss(ageMs, top) {
+  drawLoss(silenceMs, holesMs, top) {
     const c = this.c, max = BAN_R - BAN_L - 40;
     c.beginPath(); c.roundRect(BAN_L, top, BAN_R - BAN_L, 130, 24);
     c.fillStyle = css(Math.floor(performance.now() / 500) % 2 === 0 ? 0xFFC05000 : 0xFF703000); c.fill();
     this.stroke(0xFFFFFFFF, 4); c.stroke();
-    const l1 = 'PLUS DE DONNÉES N2K';
-    const l2 = `depuis ${fmtAge(ageMs)} — toucher pour couper le son`;
+    const cut = silenceMs >= LOSS_MS;        // sinon, réception hachée
+    const l1 = cut ? 'PLUS DE DONNÉES N2K' : 'RÉCEPTION N2K HACHÉE';
+    const l2 = (cut ? `depuis ${fmtAge(silenceMs)}` : `${Math.floor(holesMs / 1000)} s perdues sur 1 min`) +
+      ' — toucher pour couper le son';
     this.fit(l1, 50, max); this.text(l1, CX, top + 60, 'center', 0xFFFFFFFF);
     this.fit(l2, 32, max); this.text(l2, CX, top + 105, 'center', 0xFFFFFFFF);
   }
