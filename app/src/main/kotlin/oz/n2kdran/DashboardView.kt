@@ -261,14 +261,33 @@ class DashboardView(context: Context, private val core: N2kCore) :
         c.drawRoundRect(BAN_L, BAN_T, BAN_R, BAN_B, 24f, 24f, stroke)
         val kind = when (t.level) { 972 -> "MOB AIS"; 974 -> "EPIRB AIS"; N2kCore.MOB_N2K -> "HOMME À LA MER"; else -> "AIS-SART" }
         text.color = 0xFFFFFFFF.toInt(); text.textAlign = Paint.Align.CENTER
-        fitText(kind, 64f); c.drawText(kind, CX, 360f, text)
+        val dated = !noDir(t)                        // position affichée : son âge en 4e ligne
+        fitText(kind, 64f); c.drawText(kind, CX, if (dated) 350f else 360f, text)
         val who = t.name ?: if (t.level == N2kCore.MOB_N2K) "alerte MOB du bus N2K" else t.mmsi.toString()
-        fitText(who, 40f); c.drawText(who, CX, 418f, text)
+        fitText(who, if (dated) 36f else 40f); c.drawText(who, CX, if (dated) 396f else 418f, text)
         // Position estimée (celle du bateau à la réception) : signalée inconnue, direction approchée.
         val where = if (noDir(t)) "position inconnue"
             else (if (t.est) "position inconnue  ≈ " else "") + fmtDist(t.range) + "  " +
                 String.format(Locale.ROOT, "%03d°", norm360(t.bearing * DEG).roundToInt() % 360)
-        fitText(where, 52f); c.drawText(where, CX, 482f, text)
+        fitText(where, 52f); c.drawText(where, CX, if (dated) 452f else 482f, text)
+        if (!dated) return
+        // Au-delà, le cœur n'extrapole plus la position : point figé, signalé en jaune.
+        val old = t.ageMs >= AIS_FROZEN_MS
+        if (old) text.color = 0xFFFFE000.toInt()
+        val age = if (t.est) "point estimé il y a ${fmtAge(t.ageMs)}"
+            else "position reçue il y a ${fmtAge(t.ageMs)}" + if (old) ", figée" else ""
+        fitText(age, 32f); c.drawText(age, CX, 494f, text)
+    }
+    private val AIS_FROZEN_MS = 120_000L             // N2K_AIS_DR_MS
+
+    /** Durée : secondes sous 2 min, minutes sous 2 h, puis heures et minutes. */
+    private fun fmtAge(ms: Long): String {
+        val s = ms / 1000
+        return when {
+            s < 120 -> "$s s"
+            s < 7200 -> "${s / 60} min"
+            else -> String.format(Locale.ROOT, "%d h %02d", s / 3600, s / 60 % 60)
+        }
     }
 
     /** Perte de données N2K : bandeau orange clignotant, sous celui de détresse s'il y en a un. */
@@ -279,9 +298,7 @@ class DashboardView(context: Context, private val core: N2kCore) :
         stroke.color = 0xFFFFFFFF.toInt(); stroke.strokeWidth = 4f; stroke.pathEffect = null
         c.drawRoundRect(BAN_L, top, BAN_R, top + 130f, 24f, 24f, stroke)
         text.color = 0xFFFFFFFF.toInt(); text.textAlign = Paint.Align.CENTER
-        val s = ageMs / 1000
-        val since = if (s < 120) "$s s" else "${s / 60} min"
-        val l1 = "PLUS DE DONNÉES N2K"; val l2 = "depuis $since — toucher pour couper le son"
+        val l1 = "PLUS DE DONNÉES N2K"; val l2 = "depuis ${fmtAge(ageMs)} — toucher pour couper le son"
         fitText(l1, 50f); c.drawText(l1, CX, top + 60f, text)
         fitText(l2, 32f); c.drawText(l2, CX, top + 105f, text)
     }

@@ -87,6 +87,33 @@ static void estimate(const n2k_ctx *ctx, n2k_ais_slot *s, uint64_t now)
     s->lat = lat;
     s->lon = lon;
     s->est = 1;
+    s->pos_t = now;
+}
+
+/* Position (1e-7 deg), route et vitesse (d[0..3] : COG, SOG) d'une cible. Sans point
+ * GNSS (!pos_ok), la dernière position connue est gardée avec sa route, sa vitesse et sa
+ * date, sinon estimée (estimate). 127233 : un bouton MOB peut répéter la position de
+ * l'appui ; identique, elle garde la date de sa première réception. */
+static void set_pos(const n2k_ctx *ctx, n2k_ais_slot *s, int pos_ok, int32_t lat, int32_t lon,
+                    const uint8_t *d, uint64_t now)
+{
+    if (!pos_ok) {
+        if (!s->t)
+            s->lat = s->lon = NAN;                 /* jamais eu de position */
+        estimate(ctx, s, now);
+        return;
+    }
+    double la = lat * 1e-7, lo = lon * 1e-7;
+    if (!(s->mob && s->t && !s->est && s->lat == la && s->lon == lo))
+        s->pos_t = now;
+    s->lat = la;
+    s->lon = lo;
+    s->est = 0;
+    /* Route ou vitesse indisponible : cible traitée comme immobile. */
+    unsigned cog = (unsigned)d[0] | (unsigned)d[1] << 8;
+    unsigned sog = (unsigned)d[2] | (unsigned)d[3] << 8;
+    s->sog = (sog <= 0xFFFCu && cog <= 0xFFFCu) ? sog * 0.01 : 0.0;
+    s->cog = cog <= 0xFFFCu ? cog * 1e-4 : 0.0;
 }
 
 /* 129038 / 129039 : position, route et vitesse de la cible. Une balise de détresse
@@ -102,24 +129,8 @@ void n2k_ais_position(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len,
     int pos_ok = lat >= -900000000 && lat <= 900000000 && lon >= -1800000000 && lon <= 1800000000;
     if (!pos_ok && !distress_mmsi(mmsi))
         return;                                    /* position indisponible */
-    unsigned cog = (unsigned)d[14] | (unsigned)d[15] << 8;
-    unsigned sog = (unsigned)d[16] | (unsigned)d[17] << 8;
     n2k_ais_slot *s = slot_for(ctx, mmsi, 0, now);
-    if (pos_ok) {
-        s->lat = lat * 1e-7;
-        s->lon = lon * 1e-7;
-        s->est = 0;
-    } else if (!s->t) {
-        s->lat = s->lon = NAN;                     /* jamais eu de position */
-    }
-    /* Route ou vitesse indisponible : cible traitée comme immobile. */
-    s->sog = (sog <= 0xFFFCu && cog <= 0xFFFCu) ? sog * 0.01 : 0.0;
-    s->cog = cog <= 0xFFFCu ? cog * 1e-4 : 0.0;
-    if (!pos_ok) {
-        estimate(ctx, s, now);
-        if (s->est)
-            s->sog = s->cog = 0;
-    }
+    set_pos(ctx, s, pos_ok, lat, lon, d + 14, now);
     if (s->test_until && now < s->test_until)
         s->nav_status = 15;                        /* annoncée en test (129802) */
     else if (!latched(s, now))                     /* MOB actif : plus de retour en test */
@@ -177,22 +188,7 @@ void n2k_mob_notification(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int 
         return;                                    /* MOB actif : on le garde */
     int32_t lat = (int32_t)u32le(d + 17), lon = (int32_t)u32le(d + 21);
     int pos_ok = !(lat < -900000000 || lat > 900000000 || lon < -1800000000 || lon > 1800000000);
-    if (pos_ok) {
-        s->lat = lat * 1e-7;
-        s->lon = lon * 1e-7;
-        s->est = 0;
-    } else if (!s->t) {
-        s->lat = s->lon = NAN;                     /* jamais eu de position */
-    }
-    unsigned cog = (unsigned)d[26] | (unsigned)d[27] << 8;
-    unsigned sog = (unsigned)d[28] | (unsigned)d[29] << 8;
-    s->sog = (sog <= 0xFFFCu && cog <= 0xFFFCu) ? sog * 0.01 : 0.0;
-    s->cog = cog <= 0xFFFCu ? cog * 1e-4 : 0.0;
-    if (!pos_ok) {
-        estimate(ctx, s, now);
-        if (s->est)
-            s->sog = s->cog = 0;
-    }
+    set_pos(ctx, s, pos_ok, lat, lon, d + 26, now);
     s->nav_status = status == 2 ? 15 : 14;         /* test : ignoré comme une balise AIS en test */
     s->t = now;
 }
@@ -265,11 +261,17 @@ static int own_state(const n2k_ctx *ctx, uint64_t now, double *lat, double *lon,
     return 1;
 }
 
-/* Âge de la dernière position (ms). `now` peut être antérieur à la réception : l'appelant
- * lit l'heure, puis un autre thread pousse une position avant l'appel → âge 0. */
+/* Temps écoulé depuis `t` (ms). `now` peut être antérieur à la réception : l'appelant lit
+ * l'heure, puis un autre thread pousse une position avant l'appel → 0. */
+static uint64_t since(uint64_t t, uint64_t now)
+{
+    return now > t ? now - t : 0;
+}
+
+/* Âge de la position (ms), ou du dernier message si elle est inconnue. */
 static uint64_t age_ms(const n2k_ais_slot *s, uint64_t now)
 {
-    return now > s->t ? now - s->t : 0;
+    return since(isnan(s->lat) ? s->t : s->pos_t, now);
 }
 
 /* Remplit `out` pour la cible `s` : position relative (m, plan local), relèvement,
@@ -318,7 +320,7 @@ static int skipped(uint32_t mmsi, const uint32_t *skip, int nskip)
 
 static int fresh(const n2k_ais_slot *s, uint64_t now)
 {
-    return s->mmsi && s->t && age_ms(s, now) <= N2K_AIS_TTL_MS;
+    return s->mmsi && s->t && since(s->t, now) <= N2K_AIS_TTL_MS;
 }
 
 int n2k_ais_threat(const n2k_ctx *ctx, uint64_t now, double cpa_max, double tcpa_max,

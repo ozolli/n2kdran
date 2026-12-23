@@ -204,14 +204,15 @@ Java_oz_n2kdran_N2kCore_nativeWpName(JNIEnv *env, jclass cls, jlong hh, jlong no
 }
 
 /* Cible AIS (out : niveau, MMSI, distance m, relèvement rad, CPA m, TCPA s,
- * position estimée 0/1) et
+ * position estimée 0/1, âge de la position ms) et
  * son nom en octets ASCII (tableau vide si inconnu) ; null si aucune. */
 static jbyteArray ais_out(JNIEnv *env, int level, const n2k_ais_target *t, jdoubleArray out)
 {
     if (!level)
         return NULL;
-    jdouble v[7] = { level, (jdouble)t->mmsi, t->range, t->bearing, t->cpa, t->tcpa, t->est };
-    (*env)->SetDoubleArrayRegion(env, out, 0, 7, v);
+    jdouble v[8] = { level, (jdouble)t->mmsi, t->range, t->bearing, t->cpa, t->tcpa, t->est,
+                     (jdouble)t->age_ms };
+    (*env)->SetDoubleArrayRegion(env, out, 0, 8, v);
     jsize n = (jsize)strlen(t->name);
     jbyteArray name = (*env)->NewByteArray(env, n);
     if (name)

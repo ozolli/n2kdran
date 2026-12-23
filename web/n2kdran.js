@@ -82,10 +82,10 @@ class Core {
   }
   _ais(level) {
     if (!level) return null;
-    const v = new Float64Array(this.M.HEAPF64.buffer, this.M._w_ais_v(), 7);
+    const v = new Float64Array(this.M.HEAPF64.buffer, this.M._w_ais_v(), 8);
     const name = this.M.UTF8ToString(this.M._w_ais_name()).trim();
     return { level: v[0], mmsi: v[1], name: name || null, range: v[2], bearing: v[3],
-             cpa: v[4], tcpa: v[5], est: v[6] !== 0,
+             cpa: v[4], tcpa: v[5], est: v[6] !== 0, ageMs: v[7],
              get isMob() { return this.level === 972 || this.level === MOB_N2K; } };
   }
   aisThreat(now, cpa, tcpa, range, skip = []) {
@@ -538,6 +538,12 @@ function fmtDist(m) {
   if (m < 10 * 1852) return `${(m / 1852).toFixed(2)} NM`;
   return fmt1(m / 1852) + ' NM';
 }
+/** Durée : secondes sous 2 min, minutes sous 2 h, puis heures et minutes. */
+function fmtAge(ms) {
+  const s = Math.floor(ms / 1000), m = Math.floor(s / 60);
+  return s < 120 ? `${s} s` : m < 120 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+}
+const AIS_FROZEN_MS = 120000;              // N2K_AIS_DR_MS : au-delà, position plus extrapolée
 const px = (a, r) => CX + r * Math.sin(a);
 const py = (a, r) => CY - r * Math.cos(a);
 const arcStart = a => a - PI / 2;          // angle écran (0 = haut) → angle canvas (0 = 3 h)
@@ -730,23 +736,29 @@ class Dashboard {
     this.stroke(0xFFFFFFFF, 4); c.stroke();
     const kind = { 972: 'MOB AIS', 974: 'EPIRB AIS', [MOB_N2K]: 'HOMME À LA MER' }[t.level] || 'AIS-SART';
     const max = BAN_R - BAN_L - 40;
-    this.fit(kind, 64, max); this.text(kind, CX, 360, 'center', 0xFFFFFFFF);
+    const dated = !this.noDir(t);            // position affichée : son âge en 4e ligne
+    this.fit(kind, 64, max); this.text(kind, CX, dated ? 350 : 360, 'center', 0xFFFFFFFF);
     const who = t.name || (t.level === MOB_N2K ? 'alerte MOB du bus N2K' : String(t.mmsi));
-    this.fit(who, 40, max); this.text(who, CX, 418, 'center', 0xFFFFFFFF);
+    this.fit(who, dated ? 36 : 40, max); this.text(who, CX, dated ? 396 : 418, 'center', 0xFFFFFFFF);
     const where = this.noDir(t) ? 'position inconnue'
       : (t.est ? 'position inconnue  ≈ ' : '') + fmtDist(t.range) + '  ' +
         pad3(Math.round(norm360(t.bearing * DEG)) % 360) + '°';
-    this.fit(where, 52, max); this.text(where, CX, 482, 'center', 0xFFFFFFFF);
+    this.fit(where, 52, max); this.text(where, CX, dated ? 452 : 482, 'center', 0xFFFFFFFF);
+    if (!dated) return;
+    const old = t.ageMs >= AIS_FROZEN_MS;    // point figé, signalé en jaune
+    const age = t.est ? `point estimé il y a ${fmtAge(t.ageMs)}`
+      : `position reçue il y a ${fmtAge(t.ageMs)}${old ? ', figée' : ''}`;
+    this.fit(age, 32, max); this.text(age, CX, 494, 'center', old ? 0xFFFFE000 : 0xFFFFFFFF);
   }
 
   /** Perte de données N2K : bandeau orange clignotant, sous celui de détresse s'il y en a un. */
   drawLoss(ageMs, top) {
-    const c = this.c, max = BAN_R - BAN_L - 40, s = Math.floor(ageMs / 1000);
+    const c = this.c, max = BAN_R - BAN_L - 40;
     c.beginPath(); c.roundRect(BAN_L, top, BAN_R - BAN_L, 130, 24);
     c.fillStyle = css(Math.floor(performance.now() / 500) % 2 === 0 ? 0xFFC05000 : 0xFF703000); c.fill();
     this.stroke(0xFFFFFFFF, 4); c.stroke();
     const l1 = 'PLUS DE DONNÉES N2K';
-    const l2 = `depuis ${s < 120 ? s + ' s' : Math.floor(s / 60) + ' min'} — toucher pour couper le son`;
+    const l2 = `depuis ${fmtAge(ageMs)} — toucher pour couper le son`;
     this.fit(l1, 50, max); this.text(l1, CX, top + 60, 'center', 0xFFFFFFFF);
     this.fit(l2, 32, max); this.text(l2, CX, top + 105, 'center', 0xFFFFFFFF);
   }

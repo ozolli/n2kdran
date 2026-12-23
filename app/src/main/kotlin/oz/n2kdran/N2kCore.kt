@@ -60,27 +60,29 @@ class N2kCore : AutoCloseable {
     class AisTarget(val level: Int, val mmsi: Long, val name: String?, val range: Double,
                     val bearing: Double, val cpa: Double, val tcpa: Double,
                     /** Position inconnue, prise à celle du bateau à la réception de l'alerte. */
-                    val est: Boolean = false) {
+                    val est: Boolean = false,
+                    /** Âge de la position (ms), même si la balise émet encore sans point GNSS. */
+                    val ageMs: Long = 0L) {
         /** Homme à la mer : MOB AIS (972…) ou alerte N2K 127233. */
         val isMob get() = level == 972 || level == MOB_N2K
     }
 
     private fun ais(out: DoubleArray, name: ByteArray?): AisTarget? = name?.let {
         AisTarget(out[0].toInt(), out[1].toLong(), it.toString(Charsets.US_ASCII).ifBlank { null },
-            out[2], out[3], out[4], out[5], out[6] != 0.0)
+            out[2], out[3], out[4], out[5], out[6] != 0.0, out[7].toLong())
     }
 
     /** Cible AIS la plus menaçante (seuils CPA en m, TCPA en s, portée en m), MMSI
      *  de `skip` exclus (alertes acquittées), sinon null. */
     fun aisThreat(nowMs: Long, cpaMax: Double, tcpaMax: Double, rangeMax: Double,
                   skip: Collection<Long> = emptyList()): AisTarget? = use(null) {
-        val o = DoubleArray(7)
+        val o = DoubleArray(8)
         ais(o, nativeAisThreat(it, nowMs, cpaMax, tcpaMax, rangeMax, skipArray(skip), o))
     }
 
     /** Balise de détresse AIS active la plus proche, MMSI de `skip` exclus, sinon null. */
     fun aisDistress(nowMs: Long, skip: Collection<Long> = emptyList()): AisTarget? = use(null) {
-        val o = DoubleArray(7); ais(o, nativeAisDistress(it, nowMs, skipArray(skip), o))
+        val o = DoubleArray(8); ais(o, nativeAisDistress(it, nowMs, skipArray(skip), o))
     }
 
     /** Hommes à la mer en cours (MOB AIS et 127233, mémorisés jusqu'à aisReset). */

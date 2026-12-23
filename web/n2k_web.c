@@ -25,7 +25,7 @@ static double     profile[181];
 static char       err[160];
 static char       wp[64];
 static uint32_t   skip[AIS_SKIP];
-static double     ais_v[7];          /* niveau, MMSI, distance, relèvement, CPA, TCPA, est */
+static double     ais_v[8];          /* niveau, MMSI, distance, relèvement, CPA, TCPA, est, âge ms */
 static char       ais_name[N2K_AIS_NAME];
 
 EMSCRIPTEN_KEEPALIVE int    w_init(void)        { if (!ctx) ctx = n2k_create(); return ctx != NULL; }
@@ -102,6 +102,7 @@ static int ais_out(int level, const n2k_ais_target *t)
     if (!level) return 0;
     ais_v[0] = level; ais_v[1] = t->mmsi; ais_v[2] = t->range; ais_v[3] = t->bearing;
     ais_v[4] = t->cpa; ais_v[5] = t->tcpa; ais_v[6] = t->est;
+    ais_v[7] = (double)t->age_ms;
     memcpy(ais_name, t->name, sizeof ais_name);
     ais_name[N2K_AIS_NAME - 1] = '\0';
     return level;

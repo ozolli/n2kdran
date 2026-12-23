@@ -282,7 +282,7 @@ en milles au-delà.</p>
 <p class="small">Les acquittements sont oubliés après 60 s sans aucune alerte en cours : une cible qui redevient dangereuse est alors de nouveau
 signalée. Avant ce délai, elle reste muette, pour ne pas resonner à chaque fois que son CPA oscille autour du seuil.</p>
 <p><b>Balise de détresse.</b> Une balise AIS-SART (MMSI 970…), un MOB AIS (972…) ou une EPIRB AIS (974…) active fait apparaître
-un bandeau rouge clignotant au centre de la rose : type de balise, nom ou MMSI, distance et relèvement. La tablette sonne
+un bandeau rouge clignotant au centre de la rose : type de balise, nom ou MMSI, distance, relèvement et âge de la position. La tablette sonne
 une alarme continue, avec le volume « alarme » monté au maximum le temps de l'alerte puis remis à sa valeur. S'il y a plusieurs balises,
 la plus proche est signalée. Une balise qui n'émet plus est oubliée au bout de 6 min.</p>
 <p>Les balises en mode test sont ignorées : statut de navigation « test » (15), ou message de sécurité AIS (PGN 129802) contenant
@@ -290,19 +290,21 @@ la plus proche est signalée. Une balise qui n'émet plus est oubliée au bout d
 <p>Une balise juste déclenchée émet avant d'avoir son point GNSS : l'alerte part tout de suite. Une SART ou une EPIRB sans position
 affiche « position inconnue », sans distance ni point rouge ; un appui sur le bandeau l'acquitte. Dès que la balise envoie sa position,
 distance et relèvement s'affichent ; sa dernière position connue est gardée si elle cesse ensuite d'en envoyer.
-Entre deux messages, la position affichée avance selon la route et la vitesse de la balise, pendant 2 min au plus ; elle est ensuite figée.</p>
+Entre deux messages, la position affichée avance selon la route et la vitesse de la balise, pendant 2 min au plus ; elle est ensuite figée, et son âge passe en
+jaune (« position reçue il y a 12 min, figée »). Cet âge est celui de la position, pas du dernier message : il continue d'augmenter si la balise émet
+encore mais a perdu son point GNSS.</p>
 <figure><img src="img/ais-mob.png" alt="Alerte MOB AIS">
-<figcaption>Alerte de détresse : bandeau clignotant, point rouge dans la direction de la balise (ici un MOB AIS, derrière nous)</figcaption></figure>
+<figcaption>Alerte de détresse : bandeau clignotant, point rouge dans la direction de la balise (ici un MOB AIS, droit devant), âge de la position en bas du bandeau</figcaption></figure>
 <p><b>Homme à la mer.</b> Un MOB AIS (972…, par exemple une balise personnelle Ocean Signal MOB2) ou une alerte homme à la mer du bus N2K
 (PGN 127233 : émetteur MOB ou bouton MOB d'un appareil du bord) passe avant tout le reste :</p>
 <ul>
   <li>les autres alertes AIS sont coupées (ni couronne, ni bip, ni point rouge des autres cibles ; la case AIS reste affichée) ;</li>
   <li>l'alerte est <b>mémorisée jusqu'à l'arrêt de n2kdran</b>, même si la balise cesse d'émettre ou s'annonce ensuite inactive ou en test.
-      Le point est alors figé 2 min après le dernier message, et <b>rien n'indique à l'écran l'âge de cette position</b> ;</li>
+      Le point est alors figé 2 min après la dernière position reçue : <b>regarder son âge dans le bandeau avant de s'y diriger</b> ;</li>
   <li>l'appui sur le point rouge (ou sur le bandeau) coupe seulement l'alarme : le bandeau reste affiché, en rouge fixe ;
       il n'y a pas de passage à la cible suivante. S'il y a plusieurs MOB, chacun a son point rouge ;</li>
   <li>sans position (MOB2 avant son point GNSS, 127233 sans position), l'homme à la mer est placé à la position du bateau au moment
-      où l'alerte est reçue : le bandeau affiche « position inconnue ≈ » suivi de la distance et du relèvement de ce point estimé.
+      où l'alerte est reçue : le bandeau affiche « position inconnue ≈ » suivi de la distance et du relèvement de ce point estimé, et du temps écoulé depuis l'alerte.
       Le point rouge apparaît dès qu'on s'en est écarté de 20 m. La vraie position remplace l'estimation dès qu'elle arrive.</li>
 </ul>
 <div class="duo">

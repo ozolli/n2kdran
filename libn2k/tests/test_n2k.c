@@ -1531,6 +1531,61 @@ static void test_ais_age(void)
     n2k_destroy(c);
 }
 
+/* AIS : âge de la position affichée d'un homme à la mer, distinct de l'âge du dernier message. */
+static void test_mob_pos_age(void)
+{
+    n2k_ctx *c = n2k_create();
+    n2k_ais_target t;
+    const uint64_t now = 10000, later = now + 600000;
+    const double lat0 = 47.0, lon0 = -3.0, nm_lat = 1.0 / 60.0;
+    uint8_t pos[8], np[28], mob[35];
+    put32(pos, (uint32_t)(int32_t)lround(lat0 * 1e7));
+    put32(pos + 4, (uint32_t)(int32_t)lround(lon0 * 1e7));
+    memset(np, 0xFF, sizeof np);                        /* 129038 sans position, COG ni SOG */
+    np[0] = 1;
+    put32(np + 1, 972000001);
+    put32(np + 5, 0x6BE26880u);                         /* 181° : indisponible */
+    put32(np + 9, 0x363D7F80u);                         /* 91° : indisponible */
+    np[25] = 0xF0 | 14;
+    /* Point GNSS perdu, la balise émet toujours : position de 10 min, figée 2 min après. */
+    n2k_feed_frame(c, 0x09F80102u, pos, 8, now);
+    ais_pos(c, 972000001, lat0, lon0, 90, 0.8, 14, now);
+    for (uint64_t k = now + 60000; k <= later; k += 60000)
+        feed_fast(c, 0x11F80EB2u, np, 28, k);
+    n2k_feed_frame(c, 0x09F80102u, pos, 8, later);
+    CHECK(n2k_ais_distress(c, later, NULL, 0, &t) == 972);
+    CHECK(t.age_ms == 600000 && !t.est);
+    CHECK_NEAR(t.range, 96, 1);
+    /* Point retrouvé : position fraîche. */
+    ais_pos(c, 972000001, lat0 + 0.1 * nm_lat, lon0, 90, 0.8, 14, later);
+    CHECK(n2k_ais_distress(c, later, NULL, 0, &t) == 972 && t.age_ms == 0);
+    CHECK_NEAR(t.range, 185.2, 1);
+    /* Jamais de position : estimée à la réception de l'alerte, datée de ce moment. */
+    n2k_ais_reset(c);
+    n2k_feed_frame(c, 0x09F80102u, pos, 8, now);
+    feed_fast(c, 0x11F80EB2u, np, 28, now);
+    feed_fast(c, 0x11F80EB2u, np, 28, later);
+    n2k_feed_frame(c, 0x09F80102u, pos, 8, later);
+    CHECK(n2k_ais_distress(c, later, NULL, 0, &t) == 972 && t.est && t.age_ms == 600000);
+    /* Ni position ni estimation (bateau sans position) : âge du dernier message. */
+    n2k_ais_reset(c);
+    feed_fast(c, 0x11F80EB2u, np, 28, later + 60000);
+    CHECK(n2k_ais_distress(c, later + 65000, NULL, 0, &t) == 972 && isnan(t.range) && t.age_ms == 5000);
+    /* 127233 qui répète la position de l'appui, puis en donne une nouvelle. */
+    n2k_ais_reset(c);
+    memset(mob, 0xFF, sizeof mob);
+    put32(mob + 1, 1);
+    mob[5] = 0xF8 | 1;
+    memcpy(mob + 17, pos, 8);
+    feed_fast(c, 0x09F10102u, mob, 35, now);
+    feed_fast(c, 0x09F10102u, mob, 35, later);
+    CHECK(n2k_ais_distress(c, later, NULL, 0, &t) == N2K_MOB_N2K && t.age_ms == 600000);
+    put32(mob + 17, (uint32_t)(int32_t)lround((lat0 + 0.1 * nm_lat) * 1e7));
+    feed_fast(c, 0x09F10102u, mob, 35, later);
+    CHECK(n2k_ais_distress(c, later, NULL, 0, &t) == N2K_MOB_N2K && t.age_ms == 0);
+    n2k_destroy(c);
+}
+
 /* Capture réelle à quai : cibles AIS décodées, sans menace (pas de route). */
 static void test_ais_capture(const char *path)
 {
@@ -1566,6 +1621,7 @@ int main(int argc, char **argv)
     test_ais();
     test_ais_still();
     test_ais_age();
+    test_mob_pos_age();
     if (argc >= 2) {
         char a[512], b[512];
         snprintf(a, sizeof a, "%s/sim-30s.ydraw", argv[1]);

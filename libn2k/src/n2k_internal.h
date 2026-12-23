@@ -51,7 +51,7 @@ typedef struct {
 
 #define N2K_AIS_MAX     128             /* cibles AIS suivies */
 #define N2K_AIS_TTL_MS  360000          /* cible oubliée sans position depuis 6 min */
-#define N2K_AIS_DR_MS   120000          /* détresse : position extrapolée au plus 2 min après le dernier message */
+#define N2K_AIS_DR_MS   120000          /* détresse : position extrapolée au plus 2 min après sa réception */
 #define N2K_AIS_TEST_MS 600000          /* balise annoncée en test : ignorée 10 min */
 #define N2K_AIS_MIN_REL (0.5 * 1852.0 / 3600.0)   /* vitesse relative minimale (m/s) */
 
@@ -63,7 +63,8 @@ typedef struct {
     double   cog, sog;                 /* rad, m/s (0 si indisponibles) */
     int      nav_status;               /* 129038 : statut de navigation, -1 inconnu */
     uint64_t test_until;               /* 129802 « … TEST » : balise en test jusqu'à cette date */
-    uint64_t t;                        /* réception de la position, 0 = jamais */
+    uint64_t t;                        /* dernier message de position (même sans point GNSS), 0 = jamais */
+    uint64_t pos_t;                    /* réception (ou estimation) de lat, lon ; ≤ t */
     char     name[N2K_AIS_NAME];
     uint64_t name_t;
 } n2k_ais_slot;
