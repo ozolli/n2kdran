@@ -284,6 +284,7 @@ const Engine = {
   rudHist: [], windHist: [], windLastT: 0,
   aisAcked: new Set(), aisSkipped: new Set(),
   aisAlertT: 0,               // dernière fois qu'une alerte (même acquittée) était en cours
+  lossAcked: false, lossRinging: false, lossLastT: 0,   // perte de données N2K
   aisCpaM: 0.5 * 1852, aisTcpaS: 20 * 60, aisRangeM: 15 * 1852,
 
   async applySettings() {
@@ -384,6 +385,7 @@ const Engine = {
       this.distressAlarm(now, distress);
       this.dangerBeep(now, threat && threat.level === 2 ? threat : null);
     }
+    this.lossAlarm(now);
   },
 
   /** Appui sur le point rouge : acquitte, ou passe à la suivante si déjà acquittée (sauf MOB). */
@@ -422,7 +424,24 @@ const Engine = {
   dangerBeep(now, t) {
     if (this.alarmOn || !t || now - this.beepLastT < 3000) return;
     this.beepLastT = now;
-    this.tone([[1200, 0, 0.15], [1200, 0.25, 0.15]], 0.4, 0.25);
+    this.tone([[1600, 0, 0.2], [1600, 0.4, 0.2]], 0.6, 0.25);
+  },
+
+  /** Plus une ligne N2K depuis LOSS_MS (jamais reçue : rien à surveiller) : sans données,
+   *  aucune alarme AIS ne peut se déclencher. La sonnerie de détresse passe avant. */
+  lossAlarm(now) {
+    const lost = this.lastLineMs !== 0 && now - this.lastLineMs >= LOSS_MS;
+    if (!lost) this.lossAcked = false;
+    this.lossRinging = lost && !this.lossAcked && !this.alarmOn;
+    if (!this.lossRinging || now - this.lossLastT < 3000) return;
+    this.lossLastT = now;
+    this.tone([[900, 0, 0.33], [600, 0.4, 0.33]], 0.8, 0.25);
+  },
+  /** Coupe l'alarme de perte de données jusqu'au retour des données ; faux si elle ne sonne pas. */
+  lossTap() {
+    if (!this.lossRinging) return false;
+    this.lossAcked = true; this.lossRinging = false;
+    return true;
   },
 
   windHistory() { return this.windHist; },
@@ -437,6 +456,7 @@ const WIND_HISTORY_MS = 600000;
 // Réarmement des alertes acquittées après un calme durable : un CPA qui oscille autour du
 // seuil ne refait pas sonner.
 const AIS_REARM_MS = 60000;
+const LOSS_MS = 30000;        // perte de données N2K signalée après ce silence
 
 async function fetchText(url) {
   const r = await fetch(url);
@@ -605,7 +625,9 @@ class Dashboard {
     this.drawColumn(this.columns[this.wpActive() ? 2 : 1], VW - 240);
     this.drawRose();
     const d = this.aisDistress;
-    if (d && (this.aisMob || !Engine.aisAcked.has(d.mmsi))) this.drawDistress(d);
+    const banner = d && (this.aisMob || !Engine.aisAcked.has(d.mmsi));
+    if (banner) this.drawDistress(d);
+    if (Engine.lossRinging) this.drawLoss(now - Engine.lastLineMs, banner ? BAN_B + 15 : CY - 65);
     c.setTransform(1, 0, 0, 1, 0, 0);
     if (this.dim > 0) { c.fillStyle = `rgba(0,0,0,${this.dim})`; c.fillRect(0, 0, w, h); }
   }
@@ -715,6 +737,18 @@ class Dashboard {
       : (t.est ? 'position inconnue  ≈ ' : '') + fmtDist(t.range) + '  ' +
         pad3(Math.round(norm360(t.bearing * DEG)) % 360) + '°';
     this.fit(where, 52, max); this.text(where, CX, 482, 'center', 0xFFFFFFFF);
+  }
+
+  /** Perte de données N2K : bandeau orange clignotant, sous celui de détresse s'il y en a un. */
+  drawLoss(ageMs, top) {
+    const c = this.c, max = BAN_R - BAN_L - 40, s = Math.floor(ageMs / 1000);
+    c.beginPath(); c.roundRect(BAN_L, top, BAN_R - BAN_L, 130, 24);
+    c.fillStyle = css(Math.floor(performance.now() / 500) % 2 === 0 ? 0xFFC05000 : 0xFF703000); c.fill();
+    this.stroke(0xFFFFFFFF, 4); c.stroke();
+    const l1 = 'PLUS DE DONNÉES N2K';
+    const l2 = `depuis ${s < 120 ? s + ' s' : Math.floor(s / 60) + ' min'} — toucher pour couper le son`;
+    this.fit(l1, 50, max); this.text(l1, CX, top + 60, 'center', 0xFFFFFFFF);
+    this.fit(l2, 32, max); this.text(l2, CX, top + 105, 'center', 0xFFFFFFFF);
   }
 
   /** Décalage vertical pour centrer un texte sur y (équivalent de descent + ascent d'Android). */
@@ -1279,6 +1313,7 @@ function onTapAction() {
   if (n === 2) { toggleDebug(); return; }
   const m = dash.aisAlertAt(vx, vy);
   if (m != null) Engine.aisTap(m);
+  else if (Engine.lossTap()) return;
   else if (dash.isSailButton(vx, vy)) { Settings.set('sailRose', !Settings.get('sailRose')); dash.sailRose = Settings.get('sailRose'); }
   else if (dash.isStatusArea(vx, vy)) openSettings();
 }

@@ -57,6 +57,7 @@ class MainActivity : Activity() {
                 android.view.View.GONE else android.view.View.VISIBLE
             dash.aisAlertAt(tapX, tapY) != null ->             // 1er appui : acquitte ; 2e : cible suivante
                 dash.aisAlertAt(tapX, tapY)?.let { Engine.aisTap(it) }
+            Engine.lossTap() -> {}                             // coupe l'alarme de perte de données
             dash.isSailButton(tapX, tapY) -> {                 // sail chart du centre
                 settings.sailRose = !settings.sailRose
                 dash.sailRose = settings.sailRose

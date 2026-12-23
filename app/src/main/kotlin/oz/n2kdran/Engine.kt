@@ -60,8 +60,9 @@ object Engine {
         val sc = scope ?: return
         val s = Settings(ctx)
         stopLinks()
-        host = hostOverride ?: s.host
-        port = s.port
+        val h = hostOverride ?: s.host; val p = s.port
+        if (h != host || p != port) dataT = 0L       // autre source : surveillée dès sa 1re donnée
+        host = h; port = p
         core.setStaleMs(s.staleS * 1000)
         core.setAisIgnoreStill(s.aisIgnoreStill)
         aisCpaM = s.aisCpaNm * 1852.0
@@ -82,7 +83,6 @@ object Engine {
             "voiles : ${e.message}"
         }
         sailCode = null; sailCandidate = null
-        val h = host; val p = port
         link = YdrawLink(core, h, p, onConnected = { s.addRecentSource(h, p) }).also { it.start(sc) }
         navUdp = NavUdpLink(ctx, core, s.navPort, s.navRelayPort).also { it.start(sc) }
     }
@@ -93,6 +93,7 @@ object Engine {
         stopLinks()
         core.aisReset()                              // fin des alertes MOB mémorisées
         aisAcked.clear(); aisSkipped.clear()
+        dataT = 0L
         scope?.cancel()
         scope = null
         onStopped?.invoke()
@@ -178,6 +179,7 @@ object Engine {
                     distressAlarm(now, distress)
                     dangerBeep(now, threat)
                 }
+                lossAlarm(now)
                 delay(200)
             }
         } finally { silence() } }                   // arrêt pendant une alarme : volume rendu
@@ -233,19 +235,65 @@ object Engine {
     @Volatile private var aisRangeM = Settings.DEFAULT_AIS_RANGE * 1852.0
     private var beepTone: android.media.ToneGenerator? = null
     private var beepLastT = 0L
+    private var beepTwice = true                     // seconde impulsion déjà jouée
     private const val BEEP_PERIOD_MS = 3_000L
+    private const val BEEP_GAP_MS = 350L
+    private const val BEEP_MS = 200                  // TONE_PROP_BEEP2 : 40 ms par impulsion, inaudible au vent
 
     private fun dangerBeep(now: Long, t: N2kCore.AisTarget?) {
         if (tone != null || t == null) {
             beepTone?.release(); beepTone = null
             return
         }
-        if (now - beepLastT < BEEP_PERIOD_MS) return
-        beepLastT = now
-        val tg = beepTone ?: try {
-            android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100).also { beepTone = it }
-        } catch (e: RuntimeException) { null } ?: return
-        tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 400)
+        // Deux impulsions, la seconde à un tour suivant de l'échantillonneur (200 ms).
+        if (now - beepLastT >= BEEP_PERIOD_MS) { beepLastT = now; beepTwice = false }
+        else if (!beepTwice && now - beepLastT >= BEEP_GAP_MS) beepTwice = true
+        else return
+        val tg = beepTone ?: newTone()?.also { beepTone = it } ?: return
+        tg.startTone(android.media.ToneGenerator.TONE_DTMF_D, BEEP_MS)
+    }
+
+    private fun newTone(): android.media.ToneGenerator? = try {
+        android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
+    } catch (e: RuntimeException) { null }
+
+    // --- Perte de données N2K : plus une ligne reçue depuis LOSS_MS ---
+    // Sans données, aucune alarme AIS ne peut se déclencher : il faut le dire, écran éteint
+    // compris. Écran éteint, le Wi-Fi de la tablette a couramment des trous d'une dizaine de
+    // secondes : le seuil est au-delà. Volume « alarme » réglé (pas forcé au maximum).
+    private const val LOSS_MS = 30_000L
+    private const val LOSS_PERIOD_MS = 3_000L
+    /** Dernière ligne reçue de la source actuelle ; 0 = aucune, donc rien à surveiller. */
+    @Volatile private var dataT = 0L
+    @Volatile private var lossAcked = false
+    @Volatile private var lossRinging = false
+    private var lossTone: android.media.ToneGenerator? = null
+    private var lossLastT = 0L
+
+    /** Durée de la coupure (ms) tant qu'elle n'est pas acquittée, sinon null. */
+    fun lossAge(): Long? = if (lossRinging) SystemClock.elapsedRealtime() - dataT else null
+
+    /** Coupe l'alarme de perte de données jusqu'au retour des données ; faux si elle ne sonne pas. */
+    fun lossTap(): Boolean {
+        if (!lossRinging) return false
+        lossAcked = true; lossRinging = false
+        return true
+    }
+
+    private fun lossAlarm(now: Long) {
+        link?.lastLineMs?.let { if (it > dataT) dataT = it }
+        val lost = dataT != 0L && now - dataT >= LOSS_MS
+        if (!lost) lossAcked = false
+        // La sonnerie de détresse passe avant.
+        lossRinging = lost && !lossAcked && tone == null
+        if (!lossRinging) {
+            lossTone?.release(); lossTone = null
+            return
+        }
+        if (now - lossLastT < LOSS_PERIOD_MS) return
+        lossLastT = now
+        val tg = lossTone ?: newTone()?.also { lossTone = it } ?: return
+        tg.startTone(android.media.ToneGenerator.TONE_SUP_ERROR, 1_700)   // deux fois 330 ms
     }
 
     /** Volume « alarme » de l'appareil avant l'alerte (-1 = non modifié). */
@@ -276,6 +324,8 @@ object Engine {
     private fun silence() {
         distressAlarm(0L, null)
         beepTone?.release(); beepTone = null
+        lossTone?.release(); lossTone = null
+        lossRinging = false
     }
 
     /** Copie de l'historique du vent (du plus ancien au plus récent). */

@@ -133,7 +133,9 @@ class DashboardView(context: Context, private val core: N2kCore) :
         drawColumn(canvas, columns[0], 0f)
         drawColumn(canvas, columns[if (wpActive()) 2 else 1], VW - 240f)
         drawRose(canvas)
-        aisDistress?.let { if (aisMob || it.mmsi !in Engine.aisAcked) drawDistress(canvas, it) }
+        val banner = aisDistress?.takeIf { aisMob || it.mmsi !in Engine.aisAcked }
+        banner?.let { drawDistress(canvas, it) }
+        Engine.lossAge()?.let { drawLoss(canvas, it, if (banner != null) BAN_B + 15f else CY - 65f) }
         canvas.restore()
         if (dim > 0f) canvas.drawColor(((dim * 255).toInt() shl 24))   // voile de nuit
     }
@@ -267,6 +269,21 @@ class DashboardView(context: Context, private val core: N2kCore) :
             else (if (t.est) "position inconnue  ≈ " else "") + fmtDist(t.range) + "  " +
                 String.format(Locale.ROOT, "%03d°", norm360(t.bearing * DEG).roundToInt() % 360)
         fitText(where, 52f); c.drawText(where, CX, 482f, text)
+    }
+
+    /** Perte de données N2K : bandeau orange clignotant, sous celui de détresse s'il y en a un. */
+    private fun drawLoss(c: Canvas, ageMs: Long, top: Float) {
+        val on = (SystemClock.elapsedRealtime() / 500) % 2 == 0L
+        fill.color = if (on) 0xFFC05000.toInt() else 0xFF703000.toInt()
+        c.drawRoundRect(BAN_L, top, BAN_R, top + 130f, 24f, 24f, fill)
+        stroke.color = 0xFFFFFFFF.toInt(); stroke.strokeWidth = 4f; stroke.pathEffect = null
+        c.drawRoundRect(BAN_L, top, BAN_R, top + 130f, 24f, 24f, stroke)
+        text.color = 0xFFFFFFFF.toInt(); text.textAlign = Paint.Align.CENTER
+        val s = ageMs / 1000
+        val since = if (s < 120) "$s s" else "${s / 60} min"
+        val l1 = "PLUS DE DONNÉES N2K"; val l2 = "depuis $since — toucher pour couper le son"
+        fitText(l1, 50f); c.drawText(l1, CX, top + 60f, text)
+        fitText(l2, 32f); c.drawText(l2, CX, top + 105f, text)
     }
 
     /** Bandeau de détresse : coins à l'intérieur de la carte, sans mordre sur le
