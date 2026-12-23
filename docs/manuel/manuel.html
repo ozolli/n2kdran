@@ -20,7 +20,6 @@
   th, td { border: 1px solid #bbb; padding: 1.2mm 2mm; vertical-align: top; text-align: left; }
   th { background: #eee; }
   tr { page-break-inside: avoid; }
-  tr:first-child { page-break-after: avoid; }
   .cover { text-align: center; padding-top: 10mm; page-break-after: always; }
   .cover p { font-size: 13pt; }
   .note { background: #fff7d6; border-left: 4px solid #e0b400; padding: 2mm 3mm; margin: 3mm 0; page-break-inside: avoid; }
@@ -85,7 +84,7 @@ dans le panneau rapide d'Android quand l'écran est dans le bon sens.</p>
 <h3>2.3 Navigation vers le waypoint (qtVlm)</h3>
 <p>Dans qtVlm (celui d'o3nav à bord) : <i>Connexions NMEA → Autres options → Envoyer WP actif à la sortie NMEA</i>, cocher :</p>
 <table>
-  <tr><th>Case qtVlm</th><th>Ce qu'elle apporte à n2kdran</th></tr>
+  <thead><tr><th>Case qtVlm</th><th>Ce qu'elle apporte à n2kdran</th></tr></thead>
   <tr><td><b>RMB</b></td><td>distance et relèvement du WP (indispensable aux temps et distances jusqu'au WP)</td></tr>
   <tr><td><b>WPL</b></td><td>nom du WP, affiché en bas à droite</td></tr>
   <tr><td><b>XTE</b></td><td>écart de route (case XTE), émis quand qtVlm suit une route</td></tr>
@@ -131,7 +130,7 @@ paramètres Android de l'application : débranché et immobile, Android peut sin
 <figcaption>Écran principal — repères décrits ci-dessous</figcaption></figure>
 
 <table>
-  <tr><th style="width:9mm">N°</th><th>Élément</th><th>Signification</th></tr>
+  <thead><tr><th style="width:9mm">N°</th><th>Élément</th><th>Signification</th></tr></thead>
   <tr><td><span class="num">1</span></td><td>Cap</td><td>Cap en haut de la rose, qui tourne pour garder l'étrave en haut. La petite lettre dans le coin du cadre indique la référence : V (vrai), M (magnétique), C (route fond) — voir § 5.</td></tr>
   <tr><td><span class="num">2</span></td><td>COG</td><td>Triangle fin magenta, base sur le cercle des allures et pointe vers le centre, visible en transparence sous le cadre du cap : route fond. À gauche de l'étrave, le bateau est déporté vers la gauche sur le fond.</td></tr>
   <tr><td><span class="num">3</span></td><td>Traînée TWD</td><td>Direction du vent vrai sur les 10 dernières minutes, du bord de la carte (maintenant) vers le centre ; <span class="g">vert</span> = adonnante, <span class="r">rouge</span> = refus (§ 3.8).</td></tr>
@@ -160,7 +159,7 @@ Le contenu de chaque case se choisit (§ 4). Pour TWA et AWA, le petit point à 
 <p>Le cercle des allures est indexé sur l'angle du vent vrai : son haut correspond au vent de face, son bas au vent arrière.
 Le triangle T pointe vers lui et prend la couleur de la zone qu'il désigne.</p>
 <table>
-  <tr><th>Couleur</th><th>Signification</th></tr>
+  <thead><tr><th>Couleur</th><th>Signification</th></tr></thead>
   <tr><td><span class="g">Vert</span></td><td>Angle optimum : le VMG à cet angle atteint au moins 99 % du meilleur VMG de la polaire.</td></tr>
   <tr><td><span class="r">Rouge</span></td><td>Trop près du vent au près (pincé), ou trop abattu au portant.</td></tr>
   <tr><td><span class="b">Bleu</span></td><td>Trop abattu au près, ou trop lofé au portant (côté travers).</td></tr>
@@ -196,7 +195,7 @@ ce courant calculé contient aussi la dérive du bateau.</p>
 
 <h3>3.5 Indicateurs de connexion</h3>
 <table>
-  <tr><th>Indicateur</th><th>État</th></tr>
+  <thead><tr><th>Indicateur</th><th>État</th></tr></thead>
   <tr><td>N2K</td><td><span class="g">vert</span> : données reçues · « muet » : connecté mais plus de données · « coupé » (<span class="r">rouge</span>) : pas de connexion, nouvelle tentative toutes les 2 s</td></tr>
   <tr><td>qtVlm</td><td><span class="g">vert</span> : navigation reçue · gris : rien depuis 5 s (normal si qtVlm ne navigue pas vers un WP)</td></tr>
 </table>
@@ -213,7 +212,7 @@ Elle passe après l'alarme d'une balise de détresse.</p>
 
 <h3>3.6 Navigation vers le waypoint</h3>
 <table>
-  <tr><th>Case</th><th>Source</th><th>Signification</th></tr>
+  <thead><tr><th>Case</th><th>Source</th><th>Signification</th></tr></thead>
   <tr><td>BORDS</td><td>calcul</td><td>Temps à passer sur chaque amure (P = bâbord, S = tribord) en tirant deux bords sur les laylines, aux vitesses cibles. 0 sur une amure = WP atteignable directement sur l'autre : le temps est alors DTW / VMC (vitesse de rapprochement réelle, comme qtVlm).</td></tr>
   <tr><td>TTW</td><td>calcul</td><td>Temps total jusqu'au WP (somme des deux bords).</td></tr>
   <tr><td>DTW</td><td>calcul</td><td>Distance totale à parcourir en tirant les bords.</td></tr>
@@ -239,7 +238,7 @@ La valeur actuelle est au bord intérieur de la carte, sous les triangles T et A
 (10 min = 80 % du rayon) et s'effacent progressivement. La forme de la traînée montre la rotation du vent ;
 sa couleur dit directement si c'est un refus ou une adonnante.</p>
 <table>
-  <tr><th>Couleur</th><th>Signification</th></tr>
+  <thead><tr><th>Couleur</th><th>Signification</th></tr></thead>
   <tr><td><span class="g">Vert</span></td><td>Adonnante : le vent est plus à l'arrière que la moyenne des 10 min, sur l'amure actuelle.</td></tr>
   <tr><td><span class="r">Rouge</span></td><td>Refus : le vent est plus sur l'avant que la moyenne.</td></tr>
   <tr><td>Blanc</td><td>Vent proche de sa moyenne.</td></tr>
@@ -260,7 +259,7 @@ cible immobile » est cochée : une cible à moins de 0,5 nœud (ou dont la vite
 suivie, affichée en blanc et sans alarme. La case montre la cible retenue (nom, ou MMSI s'il est inconnu,
 en haut à droite), son CPA en milles et son TCPA en minutes.</p>
 <table>
-  <tr><th>Affichage</th><th>Signification</th></tr>
+  <thead><tr><th>Affichage</th><th>Signification</th></tr></thead>
   <tr><td>Blanc</td><td>Cible qui se rapproche, mais CPA au-dessus du seuil : la plus proche au CPA est affichée.</td></tr>
   <tr><td><span class="r">Rouge</span></td><td>Cible dangereuse : CPA <b>et</b> TCPA sous les seuils des réglages (0,5 NM et 20 min par défaut).
       S'il y en a plusieurs, celle qui arrive le plus tôt. La couronne blanche de la rose pulse vers le rouge et la tablette émet un double bip toutes les 3 s
@@ -274,7 +273,7 @@ case AIS en rouge (en bas à droite)</figcaption></figure>
 dans la direction de la cible. Il pulse tant que l'alerte n'est pas acquittée. Les distances sont données en mètres sous 1 000 m,
 en milles au-delà.</p>
 <table>
-  <tr><th>Appui sur le point rouge</th><th>Effet</th></tr>
+  <thead><tr><th>Appui sur le point rouge</th><th>Effet</th></tr></thead>
   <tr><td>1<sup>er</sup> appui</td><td>Acquitte l'alerte : le bip ou l'alarme se tait, la couronne et le point cessent de pulser,
       le bandeau d'une balise disparaît (sauf homme à la mer, voir plus bas). Le point reste affiché. Si une autre cible est dangereuse ou si une autre balise émet, elle est signalée
       aussitôt à sa place, avec son bip ou son alarme.</td></tr>
@@ -319,7 +318,7 @@ coupe les alarmes, ils peuvent rester muets.</div>
 
 <h2 class="pb">4. Gestes</h2>
 <table>
-  <tr><th>Geste</th><th>Action</th></tr>
+  <thead><tr><th>Geste</th><th>Action</th></tr></thead>
   <tr><td>1 appui sur « qtVlm » ou « N2K »</td><td>Ouvre les réglages</td></tr>
   <tr><td>1 appui sur le bouton rond (haut gauche de la rose)</td><td>Affiche ou masque le sail chart au centre de la rose (anneau vert = affiché, rouge = masqué) ; le nom de la voile reste affiché</td></tr>
   <tr><td>3 appuis rapides sur une case</td><td>Choix de la donnée affichée dans cette case</td></tr>
@@ -344,7 +343,7 @@ Le mode nuit ne survit pas à un redémarrage de l'application.</p>
 <figure><img src="img/reglages2.png" alt="Réglages, milieu"></figure>
 <figure><img src="img/reglages3.png" alt="Réglages, bas"><figcaption>Écran des réglages (il défile au doigt)</figcaption></figure>
 <table>
-  <tr><th>Réglage</th><th>Défaut</th><th>Rôle</th></tr>
+  <thead><tr><th>Réglage</th><th>Défaut</th><th>Rôle</th></tr></thead>
   <tr><td>Source N2K — adresse</td><td>10.3.0.2</td><td>Adresse de la source N2K sur le réseau du bord (10.3.0.2 = o3nav)</td></tr>
   <tr><td>Source N2K — port du flux YDRAW</td><td>2700</td><td>Port TCP du flux YDRAW</td></tr>
   <tr><td>Dernières connexions</td><td>—</td><td>Les 3 dernières sources N2K auxquelles la connexion a réussi (la plus récente à gauche). Un appui remplit l'adresse et le port ; enregistrer pour l'appliquer. Une adresse qui n'a jamais répondu n'y figure pas</td></tr>
@@ -365,7 +364,7 @@ Le mode nuit ne survit pas à un redémarrage de l'application.</p>
 
 <h2>6. Données disponibles pour les cases</h2>
 <table>
-  <tr><th>Libellé</th><th>Unité</th><th>Donnée</th></tr>
+  <thead><tr><th>Libellé</th><th>Unité</th><th>Donnée</th></tr></thead>
   <tr><td>BSP</td><td>kn</td><td>Vitesse surface</td></tr>
   <tr><td>CIBLE</td><td>kn</td><td>Vitesse cible à l'angle optimum (polaire)</td></tr>
   <tr><td>SOG</td><td>kn</td><td>Vitesse fond</td></tr>
@@ -419,7 +418,7 @@ tablette : le même cœur de calcul tourne dans la page. Un navigateur ne sait p
 (ni TCP ni UDP) : un petit programme, le <b>relais</b> (<code>web/relay.py</code>, Python 3 seul, rien à installer),
 lit le flux de la source N2K et la navigation de qtVlm, et les transmet à la page.</p>
 <table>
-  <tr><th>Flux</th><th>Chemin</th></tr>
+  <thead><tr><th>Flux</th><th>Chemin</th></tr></thead>
   <tr><td>Instruments, AIS</td><td>source N2K (TCP 2700, lecture seule) → relais → page</td></tr>
   <tr><td>Navigation qtVlm</td><td>qtVlm (UDP 2800, vers l'adresse de l'ordinateur) → relais → page</td></tr>
 </table>
@@ -457,7 +456,7 @@ ni barre d'adresse, et figure dans le menu des applications. Sans installation :
 <h3>9.3 Gestes et touches</h3>
 <p>Les gestes sont ceux de la tablette (§ 4), à la souris ou au doigt : un clic vaut un appui.</p>
 <table>
-  <tr><th>Touche</th><th>Action</th></tr>
+  <thead><tr><th>Touche</th><th>Action</th></tr></thead>
   <tr><td>F ou F11</td><td>Plein écran (aussi par le bouton des réglages)</td></tr>
   <tr><td>N</td><td>Mode nuit</td></tr>
   <tr><td>D</td><td>Écran de mise au point (double clic dessus pour revenir)</td></tr>
