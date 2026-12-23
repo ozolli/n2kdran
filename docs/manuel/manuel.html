@@ -118,6 +118,12 @@ est masqué : les moyennes de 10 minutes, l'historique des laylines, la dérive 
 de barre ne sont pas perdus. Une notification permanente « n2kdran actif » le signale.</p>
 <p>Pour arrêter réellement n2kdran (et économiser la batterie), utiliser le bouton <b>Arrêter</b> de cette
 notification. Au premier lancement, accepter l'autorisation d'afficher les notifications.</p>
+<p><b>Écran éteint</b>, n2kdran garde le processeur actif et les alarmes sonnent (§ 3.5 et 3.9), mais le Wi-Fi de l'appareil
+peut ne livrer les données que par à-coups : sur la SP10X (Android 16), des trous d'une dizaine de secondes ont été mesurés.
+Une alarme peut donc arriver en retard d'autant, et le bip d'une cible dangereuse s'interrompre par moments.</p>
+<div class="note"><b>Pour une veille</b> : laisser n2kdran affiché (il garde l'écran allumé), en mode nuit (§ 4.1), appareil branché.
+S'il faut éteindre l'écran, garder l'appareil branché et régler la batterie de n2kdran sur « Sans restriction » dans les
+paramètres Android de l'application : débranché et immobile, Android peut sinon couper le réseau.</div>
 
 <h2>3. L'écran principal</h2>
 <figure><img src="img/principal-annote.png" alt="Écran principal annoté">
@@ -194,6 +200,16 @@ ce courant calculé contient aussi la dérive du bateau.</p>
   <tr><td>qtVlm</td><td><span class="g">vert</span> : navigation reçue · gris : rien depuis 5 s (normal si qtVlm ne navigue pas vers un WP)</td></tr>
 </table>
 
+<p><b>Perte de données N2K.</b> Sans données, aucune alarme AIS ne peut se déclencher. Si plus rien n'arrive de la source N2K
+pendant 30 s, la tablette sonne (deux sons brefs toutes les 3 s, au volume « alarme » tel qu'il est réglé) et un bandeau orange
+clignote au centre de la rose. Un appui n'importe où sur l'écran coupe le son et le bandeau ; l'alarme se réarme dès que les données reviennent.
+Elle passe après l'alarme d'une balise de détresse.</p>
+<figure><img src="img/perte-donnees.png" alt="Perte de données N2K">
+<figcaption>Plus de données N2K : toucher l'écran pour couper le son</figcaption></figure>
+<div class="note">Cette alarme surveille le flux entier : elle ne signale pas la panne du seul récepteur AIS si d'autres instruments
+émettent encore, ni une source qui n'a rien envoyé depuis le lancement ou le changement d'adresse. Au port, arrêter n2kdran
+(§ 2.5) avant de couper l'électronique, sinon elle sonne.</div>
+
 <h3>3.6 Navigation vers le waypoint</h3>
 <table>
   <tr><th>Case</th><th>Source</th><th>Signification</th></tr>
@@ -246,7 +262,7 @@ en haut à droite), son CPA en milles et son TCPA en minutes.</p>
   <tr><th>Affichage</th><th>Signification</th></tr>
   <tr><td>Blanc</td><td>Cible qui se rapproche, mais CPA au-dessus du seuil : la plus proche au CPA est affichée.</td></tr>
   <tr><td><span class="r">Rouge</span></td><td>Cible dangereuse : CPA <b>et</b> TCPA sous les seuils des réglages (0,5 NM et 20 min par défaut).
-      S'il y en a plusieurs, celle qui arrive le plus tôt. La couronne blanche de la rose pulse vers le rouge et la tablette bipe toutes les 3 s
+      S'il y en a plusieurs, celle qui arrive le plus tôt. La couronne blanche de la rose pulse vers le rouge et la tablette émet un double bip toutes les 3 s
       (volume « alarme » de l'appareil, tel qu'il est réglé), même si la case AIS n'est pas affichée.</td></tr>
   <tr><td>« --- »</td><td>Aucune cible ne se rapproche, ou position du bateau absente.</td></tr>
 </table>
@@ -259,11 +275,12 @@ en milles au-delà.</p>
 <table>
   <tr><th>Appui sur le point rouge</th><th>Effet</th></tr>
   <tr><td>1<sup>er</sup> appui</td><td>Acquitte l'alerte : le bip ou l'alarme se tait, la couronne et le point cessent de pulser,
-      le bandeau d'une balise disparaît (sauf homme à la mer, voir plus bas). Le point reste affiché.</td></tr>
-  <tr><td>2<sup>e</sup> appui</td><td>Passe à la cible suivante : la cible acquittée est écartée et la suivante (cible dangereuse ou balise)
-      est signalée à son tour, avec son bip.</td></tr>
+      le bandeau d'une balise disparaît (sauf homme à la mer, voir plus bas). Le point reste affiché. Si une autre cible est dangereuse ou si une autre balise émet, elle est signalée
+      aussitôt à sa place, avec son bip ou son alarme.</td></tr>
+  <tr><td>2<sup>e</sup> appui</td><td>Écarte la cible déjà acquittée : n2kdran affiche la suivante, même acquittée ou seulement suivie (en blanc).</td></tr>
 </table>
-<p class="small">Quand plus aucune alerte n'est en cours, les acquittements sont oubliés : une cible qui redevient dangereuse est de nouveau signalée.</p>
+<p class="small">Les acquittements sont oubliés après 60 s sans aucune alerte en cours : une cible qui redevient dangereuse est alors de nouveau
+signalée. Avant ce délai, elle reste muette, pour ne pas resonner à chaque fois que son CPA oscille autour du seuil.</p>
 <p><b>Balise de détresse.</b> Une balise AIS-SART (MMSI 970…), un MOB AIS (972…) ou une EPIRB AIS (974…) active fait apparaître
 un bandeau rouge clignotant au centre de la rose : type de balise, nom ou MMSI, distance et relèvement. La tablette sonne
 une alarme continue, avec le volume « alarme » monté au maximum le temps de l'alerte puis remis à sa valeur. S'il y a plusieurs balises,
@@ -272,14 +289,16 @@ la plus proche est signalée. Une balise qui n'émet plus est oubliée au bout d
 « TEST » (« SART TEST », « MOB TEST », « EPIRB TEST ») ; la balise est alors ignorée 10 min, sauf si elle annonce « ACTIVE ».</p>
 <p>Une balise juste déclenchée émet avant d'avoir son point GNSS : l'alerte part tout de suite. Une SART ou une EPIRB sans position
 affiche « position inconnue », sans distance ni point rouge ; un appui sur le bandeau l'acquitte. Dès que la balise envoie sa position,
-distance et relèvement s'affichent ; sa dernière position connue est gardée si elle cesse ensuite d'en envoyer.</p>
+distance et relèvement s'affichent ; sa dernière position connue est gardée si elle cesse ensuite d'en envoyer.
+Entre deux messages, la position affichée avance selon la route et la vitesse de la balise, pendant 2 min au plus ; elle est ensuite figée.</p>
 <figure><img src="img/ais-mob.png" alt="Alerte MOB AIS">
 <figcaption>Alerte de détresse : bandeau clignotant, point rouge dans la direction de la balise (ici un MOB AIS, derrière nous)</figcaption></figure>
 <p><b>Homme à la mer.</b> Un MOB AIS (972…, par exemple une balise personnelle Ocean Signal MOB2) ou une alerte homme à la mer du bus N2K
 (PGN 127233 : émetteur MOB ou bouton MOB d'un appareil du bord) passe avant tout le reste :</p>
 <ul>
   <li>les autres alertes AIS sont coupées (ni couronne, ni bip, ni point rouge des autres cibles ; la case AIS reste affichée) ;</li>
-  <li>l'alerte est <b>mémorisée jusqu'à l'arrêt de n2kdran</b>, même si la balise cesse d'émettre ou s'annonce ensuite inactive ou en test ;</li>
+  <li>l'alerte est <b>mémorisée jusqu'à l'arrêt de n2kdran</b>, même si la balise cesse d'émettre ou s'annonce ensuite inactive ou en test.
+      Le point est alors figé 2 min après le dernier message, et <b>rien n'indique à l'écran l'âge de cette position</b> ;</li>
   <li>l'appui sur le point rouge (ou sur le bandeau) coupe seulement l'alarme : le bandeau reste affiché, en rouge fixe ;
       il n'y a pas de passage à la cible suivante. S'il y a plusieurs MOB, chacun a son point rouge ;</li>
   <li>sans position (MOB2 avant son point GNSS, 127233 sans position), l'homme à la mer est placé à la position du bateau au moment
@@ -294,7 +313,7 @@ distance et relèvement s'affichent ; sa dernière position connue est gardée s
 </div>
 <div class="note">Pour terminer une alerte homme à la mer, arrêter n2kdran avec le bouton <b>Arrêter</b> de sa notification (§ 2.5) :
 passer à une autre application ne suffit pas. Si la balise émet encore au redémarrage, l'alerte revient.</div>
-<div class="note">Le bip et l'alarme sont joués même écran éteint ou qtVlm au premier plan. Si le mode « Ne pas déranger » d'Android
+<div class="note">Le bip et l'alarme sont joués même écran éteint ou qtVlm au premier plan, avec un retard possible écran éteint (§ 2.5). Si le mode « Ne pas déranger » d'Android
 coupe les alarmes, ils peuvent rester muets.</div>
 
 <h2 class="pb">4. Gestes</h2>
@@ -305,6 +324,7 @@ coupe les alarmes, ils peuvent rester muets.</div>
   <tr><td>3 appuis rapides sur une case</td><td>Choix de la donnée affichée dans cette case</td></tr>
   <tr><td>2 appuis rapides n'importe où</td><td>Écran de mise au point (toutes les données en texte) ; 2 appuis pour revenir</td></tr>
   <tr><td>1 appui sur un point rouge AIS</td><td>Acquitte l'alerte ; 2<sup>e</sup> appui : cible suivante (homme à la mer : coupe seulement l'alarme) (§ 3.9)</td></tr>
+  <tr><td>1 appui n'importe où, pendant l'alarme « Plus de données N2K »</td><td>Coupe l'alarme jusqu'au retour des données (§ 3.5)</td></tr>
   <tr><td>Appui long</td><td>Mode nuit (luminosité minimale + voile sombre) ; appui long pour revenir</td></tr>
 </table>
 <p class="small">Les appuis multiples doivent être rapprochés (moins de 0,35 s) et au même endroit. Un appui simple sur une case ne fait rien.</p>
@@ -386,6 +406,8 @@ Les noms sont ceux du cœur de calcul ; par exemple, DTW y est la distance direc
   <li><b>Dérive et laylines</b> : à observer sur un vrai virement (la zone floue doit se resserrer).</li>
   <li><b>AIS</b> : vérifier le volume « alarme » de la tablette et le réglage « Ne pas déranger » ; la case AIS doit suivre
       le CPA et le TCPA affichés par qtVlm pour la même cible.</li>
+  <li><b>Alarmes écran éteint</b> : essayées sur la SP10X branchée, pendant quelques minutes seulement. Sur batterie ou pour une nuit entière,
+      les vérifier avant de s'y fier (couper la source N2K une minute : l'alarme de perte de données doit sonner).</li>
   <li><b>Courant calculé</b> : sa qualité dépend directement de l'étalonnage du loch.</li>
   <li><b>Polaire</b> : les cibles, les couleurs et les laylines n'ont de sens que si la polaire correspond au bateau et à sa configuration.</li>
 </ul>
@@ -453,8 +475,8 @@ a ses propres réglages. « Cases par défaut » rétablit le contenu d'origine 
   <li><b>Calculs liés à la page</b> : ils ne tournent que tant que la page est ouverte. La fermer efface les moyennes de 10 minutes,
       l'historique des laylines, la dérive mesurée et l'historique de barre. Un navigateur ralentit aussi une page
       qui n'est pas affichée (onglet en arrière-plan, fenêtre réduite).</li>
-  <li><b>Son</b> : le navigateur ne joue aucun son tant qu'on n'a pas cliqué une fois dans la page (alarme de détresse et bip de
-      cible dangereuse). L'écran de mise au point indique « son : running » quand il est actif.
+  <li><b>Son</b> : le navigateur ne joue aucun son tant qu'on n'a pas cliqué une fois dans la page (alarme de détresse, bip de
+      cible dangereuse et perte de données N2K). L'écran de mise au point indique « son : running » quand il est actif.
       Les sons sont ceux de l'ordinateur, à son volume : il n'est pas forcé au maximum.</li>
   <li><b>Mode nuit</b> : seule l'atténuation de nuit s'applique (voile sombre posé sur l'image) ; la page ne peut pas baisser la luminosité de l'écran.</li>
   <li><b>Veille de l'écran</b> : la page demande à garder l'écran allumé quand elle est ouverte en <code>localhost</code>.</li>
