@@ -209,6 +209,10 @@ L'alarme s'arrête et se réarme après 10 s de réception continue ; elle passe
 <div class="note">Cette alarme surveille le flux entier : elle ne signale pas la panne du seul récepteur AIS si d'autres instruments
 émettent encore, ni une source qui n'a rien envoyé depuis le lancement ou le changement d'adresse. Au port, arrêter n2kdran
 (§ 2.5) avant de couper l'électronique, sinon elle sonne.</div>
+<p><b>Position perdue.</b> Si les données arrivent mais que la position du bateau manque (GPS en panne), ni CPA ni TCPA ne peuvent être
+calculés : aucune alarme de collision n'est possible. Mêmes son, bandeau, appui et réarmement que ci-dessus, avec le texte
+« POSITION PERDUE », 30 s après la péremption de la position (33 s sans position avec le délai par défaut). Les balises de détresse sonnent
+toujours, sans distance ni relèvement. Une position jamais reçue depuis le lancement n'est pas signalée.</p>
 
 <h3>3.6 Navigation vers le waypoint</h3>
 <table>

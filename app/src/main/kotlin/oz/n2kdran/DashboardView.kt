@@ -135,7 +135,7 @@ class DashboardView(context: Context, private val core: N2kCore) :
         drawRose(canvas)
         val banner = aisDistress?.takeIf { aisMob || it.mmsi !in Engine.aisAcked }
         banner?.let { drawDistress(canvas, it) }
-        Engine.lossInfo()?.let { (silence, holes) -> drawLoss(canvas, silence, holes, if (banner != null) BAN_B + 15f else CY - 65f) }
+        Engine.lossInfo()?.let { drawLoss(canvas, it, if (banner != null) BAN_B + 15f else CY - 65f) }
         canvas.restore()
         if (dim > 0f) canvas.drawColor(((dim * 255).toInt() shl 24))   // voile de nuit
     }
@@ -290,17 +290,19 @@ class DashboardView(context: Context, private val core: N2kCore) :
         }
     }
 
-    /** Perte de données N2K : bandeau orange clignotant, sous celui de détresse s'il y en a un. */
-    private fun drawLoss(c: Canvas, silenceMs: Long, holesMs: Long, top: Float) {
+    /** Perte de données N2K ou de la position du bateau : bandeau orange clignotant, sous celui de détresse s'il y en a un. */
+    private fun drawLoss(c: Canvas, loss: Engine.Loss, top: Float) {
         val on = (SystemClock.elapsedRealtime() / 500) % 2 == 0L
         fill.color = if (on) 0xFFC05000.toInt() else 0xFF703000.toInt()
         c.drawRoundRect(BAN_L, top, BAN_R, top + 130f, 24f, 24f, fill)
         stroke.color = 0xFFFFFFFF.toInt(); stroke.strokeWidth = 4f; stroke.pathEffect = null
         c.drawRoundRect(BAN_L, top, BAN_R, top + 130f, 24f, 24f, stroke)
         text.color = 0xFFFFFFFF.toInt(); text.textAlign = Paint.Align.CENTER
-        val cut = silenceMs >= LossWatch.LOSS_MS     // sinon, réception hachée
-        val l1 = if (cut) "PLUS DE DONNÉES N2K" else "RÉCEPTION N2K HACHÉE"
-        val l2 = (if (cut) "depuis ${fmtAge(silenceMs)}" else "${holesMs / 1000} s perdues sur 1 min") +
+        val cut = loss.silence >= LossWatch.LOSS_MS  // sinon, réception hachée
+        val pos = loss.kind == LossAlarm.Kind.POSITION
+        val l1 = if (pos) "POSITION PERDUE : PAS D'ALARME DE COLLISION"
+            else if (cut) "PLUS DE DONNÉES N2K" else "RÉCEPTION N2K HACHÉE"
+        val l2 = (if (cut) "depuis ${fmtAge(loss.silence)}" else "${loss.holes / 1000} s perdues sur 1 min") +
             " — toucher pour couper le son"
         fitText(l1, 50f); c.drawText(l1, CX, top + 60f, text)
         fitText(l2, 32f); c.drawText(l2, CX, top + 105f, text)

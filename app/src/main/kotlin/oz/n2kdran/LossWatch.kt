@@ -21,6 +21,9 @@ class LossWatch {
         last = now
     }
 
+    /** Réception toujours en cours, quel que soit le temps écoulé depuis le dernier appel : pas de trou. */
+    @Synchronized fun keep(now: Long) { if (last != 0L) last = now }
+
     @Synchronized fun reset() { holes.clear(); last = 0L; lost = false }
 
     /** Durée depuis la dernière ligne (ms). */
