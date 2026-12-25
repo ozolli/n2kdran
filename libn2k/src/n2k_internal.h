@@ -69,6 +69,14 @@ typedef struct {
     uint64_t name_t;
 } n2k_ais_slot;
 
+/* Sondeurs (un par coque sur un catamaran) : le moins profond est affiché. */
+#define N2K_SOUNDERS 4
+typedef struct {
+    int      src;
+    double   depth, off;               /* m ; off = NAN si absent */
+    uint64_t t;                        /* dernière profondeur, 0 = case libre */
+} n2k_sounder;
+
 #define N2K_TARGET_HYST  0.01          /* hystérésis de l'angle optimum (1 % de VMG) */
 #define N2K_RANGE_FRAC   0.99          /* plage VMG : ≥ 99 % de l'optimum */
 
@@ -86,6 +94,8 @@ struct n2k_ctx {
     n2k_avg       cur_avg;             /* a = composante Est, b = Nord (m/s) */
     n2k_target_state tgt_up, tgt_dn;
     double        tws_target;          /* TWS (m/s) utilisée pour les cibles, < 0 = aucune */
+
+    n2k_sounder   sounder[N2K_SOUNDERS];
 
     /* Navigation : numéro du WP de destination (129284) et nom (129285). */
     long          wp_dest;             /* -1 = inconnu */
