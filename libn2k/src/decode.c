@@ -96,14 +96,47 @@ static void d128259(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len, u
     if (ok_u16(v)) SET(N2K_BSP, v * 0.01);
 }
 
-/* 128267 Water Depth : depth u32 @1 (0.01 m), offset s16 @5 (0.001 m). */
+/* 128267 Water Depth : depth u32 @1 (0.01 m), offset s16 @5 (0.001 m).
+ * Plusieurs sondeurs (un par coque) : le moins profond sous la surface, parmi ceux qui
+ * mesurent encore (règle de n2k-mux pour la phrase DPT). La profondeur et le décalage
+ * écrits viennent toujours du même sondeur ; la règle « la première source garde la
+ * donnée » ne s'applique donc pas ici. */
 static void d128267(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len, uint64_t now)
 {
     (void)len;
     uint32_t dep = u32(d + 1);
     int32_t off = s16(d + 5);
-    if (ok_u32(dep)) SET(N2K_DEPTH, dep * 0.01);
-    if (ok_s16(off)) SET(N2K_DEPTH_OFFSET, off * 0.001);
+    if (!ok_u32(dep))
+        return;                                    /* pas d'écho : ce sondeur se périme */
+    n2k_sounder *me = NULL, *best = NULL;
+    for (int i = 0; i < N2K_SOUNDERS && !me; i++)
+        if (ctx->sounder[i].t && ctx->sounder[i].src == src)
+            me = &ctx->sounder[i];
+    for (int i = 0; i < N2K_SOUNDERS && !me; i++)
+        if (!ctx->sounder[i].t || (now > ctx->sounder[i].t && now - ctx->sounder[i].t > ctx->stale_ms))
+            me = &ctx->sounder[i];
+    if (!me)
+        return;
+    me->src = src;
+    me->depth = dep * 0.01;
+    me->off = ok_s16(off) ? off * 0.001 : NAN;
+    me->t = now ? now : 1;
+    double min = 0;
+    for (int i = 0; i < N2K_SOUNDERS; i++) {
+        n2k_sounder *s = &ctx->sounder[i];
+        if (!s->t || (now > s->t && now - s->t > ctx->stale_ms))
+            continue;
+        double under = s->depth + (s->off > 0 ? s->off : 0);     /* sous la surface */
+        if (!best || under < min) {
+            best = s;
+            min = under;
+        }
+    }
+    if (best != me)
+        return;                                    /* un autre, moins profond, écrira la sienne */
+    ctx->items[N2K_DEPTH].set = ctx->items[N2K_DEPTH_OFFSET].set = 0;
+    SET(N2K_DEPTH, me->depth);
+    if (!isnan(me->off)) SET(N2K_DEPTH_OFFSET, me->off);
 }
 
 /* 128275 Distance Log (fast, 14) : log u32 @6, tripLog u32 @10, 1 m. */

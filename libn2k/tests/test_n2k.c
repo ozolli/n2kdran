@@ -1726,6 +1726,38 @@ static void test_ais_own_ship(void)
     n2k_destroy(c);
 }
 
+static void sounder(n2k_ctx *c, int src, double depth, double off, uint64_t t)
+{
+    uint8_t d[8];
+    memset(d, 0xFF, sizeof d);
+    put32(d + 1, depth < 0 ? 0xFFFFFFFFu : (uint32_t)lround(depth * 100));
+    put16(d + 5, isnan(off) ? 0x7FFFu : (unsigned)(int)lround(off * 1000));
+    n2k_feed_frame(c, 0x0DF50B00u | (uint32_t)src, d, 8, t);
+}
+
+/* Deux sondeurs, un par coque : la profondeur affichée est la plus faible. */
+static void test_two_sounders(void)
+{
+    n2k_ctx *c = n2k_create();
+    uint64_t t = 1000;
+    sounder(c, 20, 8.5, 0.5, t);
+    CHECK_NEAR(get(c, N2K_DEPTH, t), 8.5, 1e-9);
+    sounder(c, 21, 3.1, NAN, t + 100);                      /* coque la moins profonde */
+    CHECK_NEAR(get(c, N2K_DEPTH, t + 100), 3.1, 1e-9);
+    CHECK(n2k_get(c, N2K_DEPTH_OFFSET, t + 100, NULL) != N2K_OK);    /* pas celui de l'autre sondeur */
+    sounder(c, 20, 8.4, 0.5, t + 500);
+    CHECK_NEAR(get(c, N2K_DEPTH, t + 500), 3.1, 1e-9);
+    sounder(c, 21, 3.0, NAN, t + 600);
+    sounder(c, 20, 2.0, 0.5, t + 1000);                     /* l'autre passe devant */
+    CHECK_NEAR(get(c, N2K_DEPTH, t + 1000), 2.0, 1e-9);
+    CHECK_NEAR(get(c, N2K_DEPTH_OFFSET, t + 1000), 0.5, 1e-9);
+    sounder(c, 20, -1, 0.5, t + 1500);                      /* plus d'écho */
+    sounder(c, 21, 3.0, NAN, t + 4100);
+    CHECK_NEAR(get(c, N2K_DEPTH, t + 4100), 3.0, 1e-9);     /* le sondeur muet est oublié (3 s) */
+    CHECK(n2k_get(c, N2K_DEPTH, t + 7200, NULL) == N2K_STALE);
+    n2k_destroy(c);
+}
+
 int main(int argc, char **argv)
 {
     test_parse();
@@ -1742,6 +1774,7 @@ int main(int argc, char **argv)
     test_ais_still();
     test_ais_age();
     test_mob_pos_age();
+    test_two_sounders();
     test_ais_own_ship();
     test_ais_table_full();
     test_distress_no_position();
