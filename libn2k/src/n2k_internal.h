@@ -103,6 +103,8 @@ struct n2k_ctx {
     double        lw_prior[2], lw_prior_sigma[2];
 
     n2k_ais_slot  ais[N2K_AIS_MAX];
+    uint32_t      own_mmsi;            /* notre MMSI, annoncé par notre transpondeur ; 0 = inconnu */
+    int           own_doubt;           /* plusieurs MMSI annoncés comme le nôtre : indication ignorée */
     int           ais_ignore_still;    /* cible immobile jamais dangereuse */
 };
 
