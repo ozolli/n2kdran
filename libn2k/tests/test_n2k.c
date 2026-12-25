@@ -1648,6 +1648,23 @@ static void test_ais_antimeridian(void)
     }
 }
 
+/* Une SART sans position, reçue la première, ne masque pas la suivante, située. */
+static void test_distress_no_position(void)
+{
+    const uint64_t now = 1000000;
+    n2k_ais_target t;
+    n2k_ctx *c = n2k_create();
+    own_pos(c, 46, -1, now);
+    ais_pos(c, 970000001, 91, 181, 0, 0, 14, now);          /* pas de point GNSS */
+    CHECK(n2k_ais_distress(c, now, NULL, 0, &t) == 970 && t.mmsi == 970000001 && isnan(t.range));
+    ais_pos(c, 970000002, 46 + 3 / 60.0, -1, 0, 0, 14, now);
+    ais_pos(c, 970000003, 46 + 1 / 60.0, -1, 0, 0, 14, now);
+    ais_pos(c, 970000004, 91, 181, 0, 0, 14, now);
+    CHECK(n2k_ais_distress(c, now, NULL, 0, &t) == 970 && t.mmsi == 970000003);
+    CHECK_NEAR(t.range, 1852, 1);
+    n2k_destroy(c);
+}
+
 int main(int argc, char **argv)
 {
     test_parse();
@@ -1664,6 +1681,7 @@ int main(int argc, char **argv)
     test_ais_still();
     test_ais_age();
     test_mob_pos_age();
+    test_distress_no_position();
     test_ais_antimeridian();
     if (argc >= 2) {
         char a[512], b[512];
