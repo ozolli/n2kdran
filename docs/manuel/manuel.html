@@ -253,7 +253,8 @@ Une cible dont la position n'est plus reçue depuis 6 min est oubliée.</p>
 <p><b>Cible la plus menaçante (case AIS).</b> Pour chaque cible, n2kdran calcule le CPA (distance au point de rapprochement maximal)
 et le TCPA (temps jusqu'à ce point) à partir de notre position, COG et SOG et de ceux de la cible. Ne comptent que les cibles qui
 se rapprochent, à moins de la portée réglée (15 NM par défaut ; au-delà, CPA et TCPA ne sont pas calculés), avec un TCPA sous le seuil réglé et une vitesse relative d'au moins 0,5 nœud : quand nous sommes nous-mêmes au mouillage ou à quai, les bateaux
-immobiles autour de nous ne déclenchent rien, pas plus que ceux qui font la même route. En route, un bateau
+immobiles autour de nous ne déclenchent rien, pas plus que ceux qui font la même route, ni notre propre
+bateau si notre transpondeur publie sa position. En route, un bateau
 au mouillage sur notre trajectoire est en revanche une cible dangereuse, sauf si l'option « pas d'alarme pour une
 cible immobile » est cochée : une cible à moins de 0,5 nœud (ou dont la vitesse est inconnue) est alors seulement
 suivie, affichée en blanc et sans alarme. La case montre la cible retenue (nom, ou MMSI s'il est inconnu,
@@ -380,7 +381,7 @@ Le mode nuit ne survit pas à un redémarrage de l'application.</p>
   <tr><td>ANGLE OPT</td><td>°</td><td>Angle de vent optimum (polaire), stabilisé pour ne pas sauter entre deux optimums voisins</td></tr>
   <tr><td>CAP / COG</td><td>°</td><td>Cap vrai / route fond</td></tr>
   <tr><td>GÎTE / TANGAGE / BARRE</td><td>°</td><td>Angles signés</td></tr>
-  <tr><td>FOND</td><td>m</td><td>Profondeur sous la surface : profondeur sous le transducteur + décalage du sondeur s'il est positif, sinon + immersion du transducteur (§ 5)</td></tr>
+  <tr><td>FOND</td><td>m</td><td>Profondeur sous la surface : profondeur sous le transducteur + décalage du sondeur s'il est positif, sinon + immersion du transducteur (§ 5). Avec plusieurs sondeurs (un par coque) : le moins profond</td></tr>
   <tr><td>LOCH / JOURNALIER</td><td>NM</td><td>Distances totale et journalière</td></tr>
   <tr><td>COURANT / DIR. COURANT</td><td>kn / °</td><td>Force et direction du courant</td></tr>
   <tr><td>DÉRIVE</td><td>°</td><td>Dérive du bateau mesurée (après un virement)</td></tr>
