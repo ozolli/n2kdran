@@ -98,7 +98,8 @@ struct n2k_ctx {
     n2k_sounder   sounder[N2K_SOUNDERS];
 
     /* Navigation : numéro du WP de destination (129284) et nom (129285). */
-    long          wp_dest;             /* -1 = inconnu */
+    int64_t       wp_dest;             /* -1 = inconnu */
+    int64_t       wp_name_id;          /* numéro du WP qui porte wp_name */
     char          wp_name[48];
     uint64_t      wp_name_t;           /* réception du nom, 0 = jamais */
 

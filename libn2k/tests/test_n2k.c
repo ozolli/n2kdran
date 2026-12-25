@@ -1758,6 +1758,48 @@ static void test_two_sounders(void)
     n2k_destroy(c);
 }
 
+/* 129284 vers le WP `id`, puis (name non nul) 129285 qui le nomme. */
+static void wp_leg(n2k_ctx *c, uint32_t dest, unsigned id, const char *name, uint64_t t)
+{
+    uint8_t m[64];
+    if (dest) {
+        memset(m, 0xFF, sizeof m);
+        put32(m + 1, 100000);
+        m[5] = 0xF0;
+        put32(m + 20, dest);
+        feed_fast(c, 0x0DF90444u, m, 34, t);
+    }
+    if (name) {
+        int n = (int)strlen(name);
+        memset(m, 0, sizeof m);
+        put16(m + 2, 1);                                    /* un WP */
+        m[9] = 2; m[10] = 1;                                /* nom de route vide */
+        put16(m + 12, id);
+        m[14] = (uint8_t)(n + 2); m[15] = 1;
+        memcpy(m + 16, name, (size_t)n);
+        feed_fast(c, 0x1DF90544u, m, 16 + n + 8, t);
+    }
+}
+
+/* Changement de WP : l'ancien nom ne reste pas affiché sur la nouvelle route. */
+static void test_wp_change(void)
+{
+    char s[48];
+    n2k_ctx *c = n2k_create();
+    wp_leg(c, 5, 5, "CHASSIRON", 1000);
+    CHECK(n2k_wp_name(c, 1000, s, sizeof s) == N2K_OK && !strcmp(s, "CHASSIRON"));
+    wp_leg(c, 6, 0, NULL, 2000);
+    CHECK(n2k_wp_name(c, 2000, s, sizeof s) != N2K_OK);
+    wp_leg(c, 0, 6, "ANTIOCHE", 2100);
+    CHECK(n2k_wp_name(c, 2100, s, sizeof s) == N2K_OK && !strcmp(s, "ANTIOCHE"));
+    wp_leg(c, 0, 7, "BALEINES", 3000);                      /* nom reçu avant le nouveau numéro : gardé */
+    wp_leg(c, 7, 0, NULL, 3100);
+    CHECK(n2k_wp_name(c, 3100, s, sizeof s) == N2K_OK && !strcmp(s, "BALEINES"));
+    wp_leg(c, 0xFFFFFFFFu, 0, NULL, 3200);                  /* numéro absent : rien à en conclure */
+    CHECK(n2k_wp_name(c, 3200, s, sizeof s) == N2K_OK);
+    n2k_destroy(c);
+}
+
 int main(int argc, char **argv)
 {
     test_parse();
@@ -1774,6 +1816,7 @@ int main(int argc, char **argv)
     test_ais_still();
     test_ais_age();
     test_mob_pos_age();
+    test_wp_change();
     test_two_sounders();
     test_ais_own_ship();
     test_ais_table_full();
