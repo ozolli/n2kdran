@@ -669,7 +669,8 @@ class DashboardView(context: Context, private val core: N2kCore) :
         // TWA correspondant (même règle que le triangle TWA, qui se pose dessus).
         circleOk = false
         c.save(); c.rotate((boatRot * DEG).toFloat(), CX, CY)
-        if (core.vmgProfile(profile)) drawVmgCircle(c)
+        // Profil à la dernière TWS utilisée pour les cibles : plus de vent frais, plus de cercle.
+        if (v(iTgt) != null && core.vmgProfile(profile)) drawVmgCircle(c)
         drawOptimumTicks(c)
         c.restore()
 
