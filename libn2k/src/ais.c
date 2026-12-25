@@ -36,31 +36,59 @@ static int latched(const n2k_ais_slot *s, uint64_t now)
     return k == 972 || k == N2K_MOB_N2K;
 }
 
-/* Cible de ce MMSI (ou de cet émetteur MOB si mob), sinon une case libre, sinon la plus ancienne. */
+static uint64_t since(uint64_t t, uint64_t now);
+
+static double lon_diff(double lon, double ref);
+
+/* Case à sacrifier quand la table est pleine, note la plus élevée : cible oubliée ou
+ * sans position d'abord, puis la plus lointaine. Remplacer la plus ancienne effaçait les
+ * bateaux au mouillage proches (un message toutes les 3 min) au profit de cibles
+ * lointaines et bavardes. Négatif : balise de détresse en cours, gardée. */
+static double evict_score(const n2k_ctx *ctx, const n2k_ais_slot *s, uint64_t now)
+{
+    uint64_t ts = s->t > s->name_t ? s->t : s->name_t;
+    double age = (double)since(ts, now);
+    if (latched(s, now) || (s->t && since(s->t, now) <= N2K_AIS_TTL_MS && distress_kind(s, now)))
+        return -1;
+    if (since(ts, now) > N2K_AIS_TTL_MS)
+        return 1e12 + age;
+    if (!s->t || isnan(s->lat))
+        return 1e9 + age;                          /* nom seul */
+    if (!ctx->items[N2K_LAT].set || !ctx->items[N2K_LON].set)
+        return age;                                /* < TTL : position du bateau jamais reçue */
+    double lat = ctx->items[N2K_LAT].v;
+    double x = lon_diff(s->lon, ctx->items[N2K_LON].v) * cos(lat * N2K_PI / 180.0), y = s->lat - lat;
+    return x * x + y * y;
+}
+
+/* Cible de ce MMSI (ou de cet émetteur MOB si mob), sinon une case libre, sinon la moins utile. */
 static n2k_ais_slot *slot_for(n2k_ctx *ctx, uint32_t mmsi, int mob, uint64_t now)
 {
-    n2k_ais_slot *oldest = NULL;
-    for (int i = 0; i < N2K_AIS_MAX; i++) {
+    n2k_ais_slot *slot = NULL;
+    for (int i = 0; i < N2K_AIS_MAX; i++) {        /* cases occupées contiguës, depuis le début */
         n2k_ais_slot *s = &ctx->ais[i];
         if (s->mmsi == mmsi && s->mob == mob)
             return s;
         if (!s->mmsi) {
-            oldest = s;
+            slot = s;
             break;
         }
-        if (latched(s, now))
-            continue;
-        uint64_t ts = s->t > s->name_t ? s->t : s->name_t;
-        uint64_t to = oldest ? (oldest->t > oldest->name_t ? oldest->t : oldest->name_t) : UINT64_MAX;
-        if (ts < to)
-            oldest = s;
     }
-    if (!oldest)
-        oldest = &ctx->ais[N2K_AIS_MAX - 1];      /* table entière de MOB : improbable */
-    memset(oldest, 0, sizeof *oldest);
-    oldest->mmsi = mmsi;
-    oldest->mob = mob;
-    return oldest;
+    if (!slot) {
+        double best = -1;
+        slot = &ctx->ais[N2K_AIS_MAX - 1];         /* table entière de balises : improbable */
+        for (int i = 0; i < N2K_AIS_MAX; i++) {
+            double e = evict_score(ctx, &ctx->ais[i], now);
+            if (e > best) {
+                best = e;
+                slot = &ctx->ais[i];
+            }
+        }
+    }
+    memset(slot, 0, sizeof *slot);
+    slot->mmsi = mmsi;
+    slot->mob = mob;
+    return slot;
 }
 
 /* Balise de détresse d'après le MMSI : 970 AIS-SART, 972 MOB, 974 EPIRB-AIS. */
@@ -274,6 +302,13 @@ static uint64_t age_ms(const n2k_ais_slot *s, uint64_t now)
     return since(isnan(s->lat) ? s->t : s->pos_t, now);
 }
 
+/* Écart de longitude (°) par le plus court : ±180° n'est pas un bord. */
+static double lon_diff(double lon, double ref)
+{
+    double d = lon - ref;
+    return d > 180.0 ? d - 360.0 : d < -180.0 ? d + 360.0 : d;
+}
+
 /* Remplit `out` pour la cible `s` : position relative (m, plan local), relèvement,
  * distance, CPA et TCPA. La cible est extrapolée à `now` avec sa route et sa vitesse ;
  * une alerte de détresse (mémorisée sans limite si MOB), au plus N2K_AIS_DR_MS. */
@@ -286,10 +321,7 @@ static void relative(const n2k_ais_slot *s, uint64_t now, double lat, double lon
     double age = (double)dr / 1000.0;
     double tve = s->sog * sin(s->cog), tvn = s->sog * cos(s->cog);
     double m_deg = 60.0 * 1852.0;
-    double dlon = s->lon - lon;                     /* par le plus court : ±180° n'est pas un bord */
-    if (dlon > 180.0)       dlon -= 360.0;
-    else if (dlon < -180.0) dlon += 360.0;
-    double x = dlon * m_deg * cos(lat * N2K_PI / 180.0) + tve * age;
+    double x = lon_diff(s->lon, lon) * m_deg * cos(lat * N2K_PI / 180.0) + tve * age;
     double y = (s->lat - lat) * m_deg + tvn * age;
     double rx = tve - ve, ry = tvn - vn;
     double v2 = rx * rx + ry * ry;

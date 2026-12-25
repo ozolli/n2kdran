@@ -1665,6 +1665,30 @@ static void test_distress_no_position(void)
     n2k_destroy(c);
 }
 
+/* Table AIS pleine : un bateau au mouillage proche (un message toutes les 3 min) n'est pas
+ * évincé par des cibles lointaines, plus nombreuses et plus bavardes. */
+static void test_ais_table_full(void)
+{
+    static const int far_n[] = { 200, 900 };        /* sous et au-dessus de N2K_AIS_MAX */
+    for (int k = 0; k < 2; k++) {
+        n2k_ctx *c = n2k_create();
+        n2k_ais_target t;
+        int missed = 0;
+        for (int s = 0; s < 600; s++) {
+            uint64_t now = 1000000 + (uint64_t)s * 1000;
+            own_pos(c, 46, -1, now);
+            own_cogsog(c, 0, 4, 0, now);
+            if (s % 180 == 0)
+                ais_pos(c, 227000099, 46 + 2 / 60.0, -1, 0, 0, -1, now);
+            for (int i = s % 30; i < far_n[k]; i += 30)
+                ais_pos(c, 228000000u + (uint32_t)i, 47 + i * 0.001, 2, 0, 0, -1, now);
+            missed += n2k_ais_threat(c, now, 926, 1200, 15 * 1852, NULL, 0, &t) != 2 || t.mmsi != 227000099;
+        }
+        CHECK(missed == 0);
+        n2k_destroy(c);
+    }
+}
+
 int main(int argc, char **argv)
 {
     test_parse();
@@ -1681,6 +1705,7 @@ int main(int argc, char **argv)
     test_ais_still();
     test_ais_age();
     test_mob_pos_age();
+    test_ais_table_full();
     test_distress_no_position();
     test_ais_antimeridian();
     if (argc >= 2) {

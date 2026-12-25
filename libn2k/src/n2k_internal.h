@@ -49,7 +49,7 @@ typedef struct {
 #define N2K_LW_MAX        (15.0 * 3.14159265358979323846 / 180.0)
 #define N2K_LW_MAX_ROT    (3.0 * 3.14159265358979323846 / 180.0)   /* rad/s */
 
-#define N2K_AIS_MAX     128             /* cibles AIS suivies */
+#define N2K_AIS_MAX     512             /* cibles AIS suivies */
 #define N2K_AIS_TTL_MS  360000          /* cible oubliée sans position depuis 6 min */
 #define N2K_AIS_DR_MS   120000          /* détresse : position extrapolée au plus 2 min après sa réception */
 #define N2K_AIS_TEST_MS 600000          /* balise annoncée en test : ignorée 10 min */
