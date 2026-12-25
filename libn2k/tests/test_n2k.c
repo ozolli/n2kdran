@@ -1606,6 +1606,48 @@ static void test_ais_capture(const char *path)
     n2k_destroy(c);
 }
 
+/* Position de notre bateau (129025) et route/vitesse fond (129026, référence `ref`). */
+static void own_pos(n2k_ctx *c, double lat, double lon, uint64_t t)
+{
+    uint8_t d[8];
+    put32(d, (uint32_t)(int32_t)lround(lat * 1e7));
+    put32(d + 4, (uint32_t)(int32_t)lround(lon * 1e7));
+    n2k_feed_frame(c, 0x09F80102u, d, 8, t);
+}
+
+static void own_cogsog(n2k_ctx *c, double cog_deg, double sog, int ref, uint64_t t)
+{
+    uint8_t d[8];
+    memset(d, 0xFF, sizeof d);
+    d[1] = (uint8_t)(0xFC | ref);
+    put16(d + 2, (unsigned)lround(cog_deg * DEG * 1e4));
+    put16(d + 4, (unsigned)lround(sog * 100));
+    n2k_feed_frame(c, 0x09F80202u, d, 8, t);
+}
+
+/* De part et d'autre de l'antiméridien : notre bateau à 179,99° E vers l'Est, la cible à
+ * 179,99° O vers l'Ouest, à 1,15 NM. */
+static void test_ais_antimeridian(void)
+{
+    const uint64_t now = 1000000;
+    const double d = 0.02 * 60 * 1852 * cos(17 * DEG);
+    n2k_ais_target t;
+    for (int side = 0; side < 2; side++) {
+        double lon = side ? -179.99 : 179.99, brg = side ? 270 : 90;
+        n2k_ctx *c = n2k_create();
+        own_pos(c, -17, lon, now);
+        own_cogsog(c, brg, 4, 0, now);
+        ais_pos(c, 227000001, -17, -lon, 360 - brg, 4, 0, now);
+        CHECK(n2k_ais_threat(c, now, 926, 1200, 15 * 1852, NULL, 0, &t) == 2);
+        CHECK_NEAR(t.range, d, 1);
+        CHECK_NEAR(t.bearing, brg * DEG, 1e-6);
+        ais_pos(c, 972000001, -17, -lon, 0, 0, 14, now);
+        CHECK(n2k_ais_distress(c, now, NULL, 0, &t) == 972);
+        CHECK_NEAR(t.range, d, 1);
+        n2k_destroy(c);
+    }
+}
+
 int main(int argc, char **argv)
 {
     test_parse();
@@ -1622,6 +1664,7 @@ int main(int argc, char **argv)
     test_ais_still();
     test_ais_age();
     test_mob_pos_age();
+    test_ais_antimeridian();
     if (argc >= 2) {
         char a[512], b[512];
         snprintf(a, sizeof a, "%s/sim-30s.ydraw", argv[1]);

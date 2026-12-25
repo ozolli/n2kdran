@@ -286,7 +286,10 @@ static void relative(const n2k_ais_slot *s, uint64_t now, double lat, double lon
     double age = (double)dr / 1000.0;
     double tve = s->sog * sin(s->cog), tvn = s->sog * cos(s->cog);
     double m_deg = 60.0 * 1852.0;
-    double x = (s->lon - lon) * m_deg * cos(lat * N2K_PI / 180.0) + tve * age;
+    double dlon = s->lon - lon;                     /* par le plus court : ±180° n'est pas un bord */
+    if (dlon > 180.0)       dlon -= 360.0;
+    else if (dlon < -180.0) dlon += 360.0;
+    double x = dlon * m_deg * cos(lat * N2K_PI / 180.0) + tve * age;
     double y = (s->lat - lat) * m_deg + tvn * age;
     double rx = tve - ve, ry = tvn - vn;
     double v2 = rx * rx + ry * ry;
