@@ -61,7 +61,7 @@ object Engine {
         val s = Settings(ctx)
         stopLinks()
         val h = hostOverride ?: s.host; val p = s.port
-        if (h != host || p != port) lossWatch.reset() // autre source : surveillée dès sa 1re donnée
+        if (h != host || p != port) lossAlarm.reset() // autre source : surveillée dès sa 1re donnée
         host = h; port = p
         core.setStaleMs(s.staleS * 1000)
         core.setAisIgnoreStill(s.aisIgnoreStill)
@@ -84,7 +84,7 @@ object Engine {
             "voiles : ${e.message}"
         }
         sailCode = null; sailCandidate = null
-        link = YdrawLink(core, h, p, onConnected = { s.addRecentSource(h, p) }, onLine = lossWatch::line).also { it.start(sc) }
+        link = YdrawLink(core, h, p, onConnected = { s.addRecentSource(h, p) }, onLine = lossAlarm::line).also { it.start(sc) }
         navUdp = NavUdpLink(ctx, core, s.navPort, s.navRelayPort).also { it.start(sc) }
     }
 
@@ -94,7 +94,7 @@ object Engine {
         stopLinks()
         core.aisReset()                              // fin des alertes MOB mémorisées
         aisAcked.clear(); aisSkipped.clear()
-        lossWatch.reset()
+        lossAlarm.reset()
         scope?.cancel()
         scope = null
         onStopped?.invoke()
@@ -139,6 +139,8 @@ object Engine {
         val iTws = core.idx("TWS")
         val iAwa = core.idx("AWA")
         val iTwd = core.idx("TWD")
+        val iLat = core.idx("LAT")
+        val iLon = core.idx("LON")
         val v = DoubleArray(core.names.size)
         val st = ByteArray(core.names.size)
         scope?.launch { try {
@@ -180,7 +182,7 @@ object Engine {
                     distressAlarm(now, distress)
                     dangerBeep(now, threat)
                 }
-                lossAlarm(now)
+                lossRing(now, ok(iLat) != null && ok(iLon) != null)
                 delay(200)
             }
         } finally { silence() } }                   // arrêt pendant une alarme : volume rendu
@@ -258,33 +260,30 @@ object Engine {
         android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
     } catch (e: RuntimeException) { null }
 
-    // --- Perte de données N2K : coupure de 30 s, ou réception hachée (LossWatch) ---
-    // Sans données, aucune alarme AIS ne peut se déclencher : il faut le dire, écran éteint
-    // compris. Volume « alarme » réglé (pas forcé au maximum).
-    private val lossWatch = LossWatch()
+    // --- Perte de données N2K ou de la position du bateau (LossAlarm, LossWatch) ---
+    // Sans données, aucune alarme AIS ne peut se déclencher ; sans position, aucune alarme
+    // de collision : il faut le dire, écran éteint compris. Volume « alarme » réglé (pas
+    // forcé au maximum).
+    private val lossAlarm = LossAlarm()
     private const val LOSS_PERIOD_MS = 3_000L
-    @Volatile private var lossAcked = false
-    @Volatile private var lossRinging = false
     private var lossTone: android.media.ToneGenerator? = null
     private var lossLastT = 0L
 
-    /** Perte de données non acquittée : (silence en cours, trous sur la dernière minute) en ms, sinon null. */
-    fun lossInfo(): Pair<Long, Long>? = if (!lossRinging) null
-        else SystemClock.elapsedRealtime().let { lossWatch.silenceMs(it) to lossWatch.holesMs(it) }
-
-    /** Coupe l'alarme de perte de données jusqu'au retour d'une réception continue ; faux si elle ne sonne pas. */
-    fun lossTap(): Boolean {
-        if (!lossRinging) return false
-        lossAcked = true; lossRinging = false
-        return true
+    /** Perte non acquittée (silence en cours et trous sur la dernière minute, en ms), sinon null. */
+    class Loss(val kind: LossAlarm.Kind, val silence: Long, val holes: Long)
+    fun lossInfo(): Loss? {
+        val k = lossAlarm.kind
+        if (k == LossAlarm.Kind.NONE) return null
+        val now = SystemClock.elapsedRealtime()
+        return Loss(k, lossAlarm.silenceMs(now), lossAlarm.holesMs(now))
     }
 
-    private fun lossAlarm(now: Long) {
-        val lost = lossWatch.check(now)
-        if (!lost) lossAcked = false
+    /** Coupe l'alarme de perte jusqu'au retour d'une réception continue ; faux si elle ne sonne pas. */
+    fun lossTap(): Boolean = lossAlarm.tap()
+
+    private fun lossRing(now: Long, positionOk: Boolean) {
         // La sonnerie de détresse passe avant.
-        lossRinging = lost && !lossAcked && tone == null
-        if (!lossRinging) {
+        if (lossAlarm.update(now, positionOk, muted = tone != null) == LossAlarm.Kind.NONE) {
             lossTone?.release(); lossTone = null
             return
         }
@@ -323,7 +322,7 @@ object Engine {
         distressAlarm(0L, null)
         beepTone?.release(); beepTone = null
         lossTone?.release(); lossTone = null
-        lossRinging = false
+        lossAlarm.silence()
     }
 
     /** Copie de l'historique du vent (du plus ancien au plus récent). */
