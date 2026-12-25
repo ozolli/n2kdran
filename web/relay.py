@@ -221,6 +221,17 @@ class NavProtocol(asyncio.DatagramProtocol):
                 w.write(msg)
 
 
+def same_origin(hdr):
+    """La page qui ouvre le WebSocket vient-elle de ce relais ? Un navigateur laisse n'importe
+    quel site ouvrir un WebSocket vers une adresse du réseau local, mais annonce l'origine
+    du site : sans ce contrôle, une page tierce lisait la position du bateau. Pas d'en-tête
+    Origin : programme (curl, script), accepté."""
+    origin = hdr.get("origin")
+    if origin is None:
+        return True
+    return origin.partition("://")[2].lower() == hdr.get("host", "").lower() != ""
+
+
 async def handle(reader, writer, args):
     try:
         req = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 10)
@@ -237,6 +248,12 @@ async def handle(reader, writer, args):
             hdr[k.strip().lower()] = v.strip()
 
     if path in ("/n2k", "/nav") and hdr.get("upgrade", "").lower() == "websocket":
+        if not same_origin(hdr):
+            print(f"WebSocket refusé : page de {hdr['origin']}, relais {hdr.get('host')}", file=sys.stderr, flush=True)
+            writer.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            await writer.drain()
+            writer.close()
+            return
         key = hdr.get("sec-websocket-key", "")
         acc = base64.b64encode(hashlib.sha1((key + GUID).encode()).digest()).decode()
         writer.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"
