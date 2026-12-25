@@ -203,7 +203,11 @@ static void d129284(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len, u
     if (ref == 0 && ok_u16(btw)) SET(N2K_BTW, btw * 1e-4);
     if (ok_s16(wcv)) SET(N2K_WCV, wcv * 0.01);
     uint32_t dest = u32(d + 20);                 /* destinationWaypointNumber */
-    ctx->wp_dest = ok_u32(dest) ? (long)dest : -1;
+    int64_t old = ctx->wp_dest;
+    ctx->wp_dest = ok_u32(dest) ? (int64_t)dest : -1;
+    /* Nouvelle destination : le nom de la précédente ne vaut plus (129285 donnera le bon). */
+    if (old >= 0 && ctx->wp_dest >= 0 && ctx->wp_dest != old && ctx->wp_name_id != ctx->wp_dest)
+        ctx->wp_name_t = 0;
 }
 
 /* Chaîne STRING_LAU (canboat) : [longueur totale][codage][octets] ;
@@ -285,6 +289,7 @@ static void d129285(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len, u
     unsigned items = u16(d + 2);
     char tmp[48], first[48] = "", found[48] = "";
     int has_found = 0;
+    int64_t first_id = -1;
     int o = 9;
     int k = lau_string(d + o, len - o, tmp, sizeof tmp);    /* nom de route (non utilisé) */
     if (!k)
@@ -299,9 +304,11 @@ static void d129285(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len, u
         if (!k)
             break;
         o += k + 8;                                          /* + latitude, longitude */
-        if (i == 0)
+        if (i == 0) {
             memcpy(first, tmp, sizeof first);
-        if (ctx->wp_dest >= 0 && (long)id == ctx->wp_dest) {
+            first_id = id;
+        }
+        if (ctx->wp_dest >= 0 && (int64_t)id == ctx->wp_dest) {
             memcpy(found, tmp, sizeof found);
             has_found = 1;
         }
@@ -310,6 +317,7 @@ static void d129285(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len, u
     if (!name[0])
         return;
     memcpy(ctx->wp_name, name, sizeof ctx->wp_name);
+    ctx->wp_name_id = has_found ? ctx->wp_dest : first_id;
     ctx->wp_name_t = now ? now : 1;
 }
 
