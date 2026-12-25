@@ -1689,6 +1689,43 @@ static void test_ais_table_full(void)
     }
 }
 
+/* Position de classe B avec « AIS Transceiver information » (2 = émise par nous). */
+static void ais_info(n2k_ctx *c, uint32_t mmsi, double lat, double lon, double cog_deg,
+                     double sog, int info, uint64_t t)
+{
+    uint8_t m[27];
+    memset(m, 0xFF, sizeof m);
+    put32(m + 1, mmsi);
+    put32(m + 5, (uint32_t)(int32_t)lround(lon * 1e7));
+    put32(m + 9, (uint32_t)(int32_t)lround(lat * 1e7));
+    put16(m + 14, (unsigned)lround(cog_deg * DEG * 1e4));
+    put16(m + 16, (unsigned)lround(sog * 100));
+    m[20] = (uint8_t)(info << 3 | 7);
+    feed_fast(c, 0x11F80F2Bu, m, 27, t);                    /* 129039, src 43 */
+}
+
+/* Notre propre bateau, publié par notre transpondeur, n'est jamais une menace. */
+static void test_ais_own_ship(void)
+{
+    const uint64_t now = 1000000;
+    const double ahead = 46 + 50 / 111120.0;
+    n2k_ais_target t;
+    n2k_ctx *c = n2k_create();
+    own_pos(c, 46, -1, now);
+    own_cogsog(c, 0, 4, 0, now);
+    ais_info(c, 227000050, ahead, -1, 180, 4, 0, now);      /* reçue : une vraie cible */
+    CHECK(n2k_ais_threat(c, now, 926, 1200, 15 * 1852, NULL, 0, &t) == 2);
+    ais_info(c, 227000050, ahead, -1, 180, 4, 2, now);      /* la même, émise : nous */
+    CHECK(n2k_ais_threat(c, now, 926, 1200, 15 * 1852, NULL, 0, &t) == 0);
+    ais_info(c, 227000050, ahead, -1, 180, 4, 1, now);      /* renvoyée par un autre récepteur */
+    CHECK(n2k_ais_threat(c, now, 926, 1200, 15 * 1852, NULL, 0, &t) == 0);
+    ais_info(c, 227000051, ahead, -1, 180, 4, 4, now);      /* 4 : ne prouve rien */
+    CHECK(n2k_ais_threat(c, now, 926, 1200, 15 * 1852, NULL, 0, &t) == 2 && t.mmsi == 227000051);
+    ais_info(c, 227000051, ahead, -1, 180, 4, 3, now);      /* 2e MMSI « émis » : on n'écarte plus rien */
+    CHECK(n2k_ais_threat(c, now, 926, 1200, 15 * 1852, NULL, 0, &t) == 2);
+    n2k_destroy(c);
+}
+
 int main(int argc, char **argv)
 {
     test_parse();
@@ -1705,6 +1742,7 @@ int main(int argc, char **argv)
     test_ais_still();
     test_ais_age();
     test_mob_pos_age();
+    test_ais_own_ship();
     test_ais_table_full();
     test_distress_no_position();
     test_ais_antimeridian();

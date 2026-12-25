@@ -6,7 +6,9 @@
  *   129038 Class A Position Report (fast, 28) et 129039 Class B Position Report
  *   (fast, 27) : messageId 6 bits @0, MMSI u32 @1, longitude s32 @5, latitude
  *   s32 @9 (1e-7 °), COG u16 @14 (1e-4 rad), SOG u16 @16 (0,01 m/s) ;
- *   129038 seulement : navStatus 4 bits @25.
+ *   129038 seulement : navStatus 4 bits @25 ;
+ *   « AIS Transceiver information » 5 bits hauts @20 : 0, 1 reçu (canal A, B), 2, 3 émis
+ *   (canal A, B) = notre propre bateau.
  *   129794 Class A Static and Voyage (fast, 76) : MMSI @1, nom 20 car. @16.
  *   129809 Class B Static Data Part A (fast, 27) : MMSI @1, nom 20 car. @5.
  *   127233 Man Overboard Notification (fast, 35) : identifiant d'émetteur u32 @1,
@@ -144,6 +146,20 @@ static void set_pos(const n2k_ctx *ctx, n2k_ais_slot *s, int pos_ok, int32_t lat
     s->cog = cog <= 0xFFFCu ? cog * 1e-4 : 0.0;
 }
 
+/* Message émis par notre transpondeur : son MMSI est le nôtre, à ne pas prendre pour une
+ * menace (il nous suit à quelques mètres, avec un COG et une SOG décalés dans le temps).
+ * La valeur 4 (« own information not broadcast ») n'est pas retenue : le DataHub la met
+ * sur des objets reçus. Deux MMSI différents : source peu sûre, plus aucun n'est écarté. */
+static void own_seen(n2k_ctx *ctx, uint32_t mmsi, const uint8_t *d, int len)
+{
+    int info = len > 20 ? d[20] >> 3 : 0;
+    if ((info != 2 && info != 3) || distress_mmsi(mmsi))
+        return;
+    if (ctx->own_mmsi && ctx->own_mmsi != mmsi)
+        ctx->own_doubt = 1;
+    ctx->own_mmsi = mmsi;
+}
+
 /* 129038 / 129039 : position, route et vitesse de la cible. Une balise de détresse
  * sans point GNSS (premiers messages après l'activation) est gardée sans position :
  * l'alerte part tout de suite, la dernière position connue est conservée. */
@@ -153,6 +169,7 @@ void n2k_ais_position(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len,
     uint32_t mmsi = u32le(d + 1);
     if (!mmsi || mmsi > 999999999u)
         return;
+    own_seen(ctx, mmsi, d, len);
     int32_t lon = (int32_t)u32le(d + 5), lat = (int32_t)u32le(d + 9);
     int pos_ok = lat >= -900000000 && lat <= 900000000 && lon >= -1800000000 && lon <= 1800000000;
     if (!pos_ok && !distress_mmsi(mmsi))
@@ -370,6 +387,8 @@ int n2k_ais_threat(const n2k_ctx *ctx, uint64_t now, double cpa_max, double tcpa
         const n2k_ais_slot *s = &ctx->ais[i];
         if (!fresh(s, now) || s->mob || distress_mmsi(s->mmsi) || skipped(s->mmsi, skip, nskip))
             continue;
+        if (s->mmsi == ctx->own_mmsi && !ctx->own_doubt)
+            continue;                               /* nous-mêmes */
         relative(s, now, lat, lon, ve, vn, &t);
         if (range_max > 0 && t.range > range_max)
             continue;                               /* trop loin pour être surveillée */
@@ -430,6 +449,8 @@ int n2k_ais_distress(const n2k_ctx *ctx, uint64_t now, const uint32_t *skip, int
 void n2k_ais_reset(n2k_ctx *ctx)
 {
     memset(ctx->ais, 0, sizeof ctx->ais);
+    ctx->own_mmsi = 0;
+    ctx->own_doubt = 0;
 }
 
 int n2k_ais_count(const n2k_ctx *ctx, uint64_t now)
