@@ -40,6 +40,17 @@ static double rel_angle(double a)
 
 #define SET(item, v) n2k_set(ctx, (item), (v), src, pgn, now)
 
+/* Angle magnétique → vrai, si la variation est connue. Donnée calculée : elle ne remplace
+ * jamais une valeur vraie fraîche et lui cède la place. */
+static void set_from_mag(n2k_ctx *ctx, n2k_item item, double mag, uint64_t now)
+{
+    double var;
+    if (n2k_get(ctx, N2K_VARIATION, now, &var) != N2K_OK)
+        return;
+    double a = fmod(mag + var, TWO_PI);
+    n2k_set_calc(ctx, item, a < 0 ? a + TWO_PI : a, now);
+}
+
 /* 127245 Rudder : position s16 @4, 1e-4 rad. */
 static void d127245(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len, uint64_t now)
 {
@@ -56,11 +67,14 @@ static void d127250(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len, u
     unsigned hdg = u16(d + 1);
     int32_t var = s16(d + 5);
     unsigned ref = d[7] & 0x3u;
+    if (ok_s16(var)) SET(N2K_VARIATION, var * 1e-4);
     if (ok_u16(hdg)) {
         if (ref == 0) SET(N2K_HDG_TRUE, hdg * 1e-4);
-        else if (ref == 1) SET(N2K_HDG_MAG, hdg * 1e-4);
+        else if (ref == 1) {
+            SET(N2K_HDG_MAG, hdg * 1e-4);
+            set_from_mag(ctx, N2K_HDG_TRUE, hdg * 1e-4, now);
+        }
     }
-    if (ok_s16(var)) SET(N2K_VARIATION, var * 1e-4);
 }
 
 /* 127251 Rate of Turn : s32 @1, 3.125e-8 rad/s. */
@@ -161,12 +175,14 @@ static void d129025(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len, u
 }
 
 /* 129026 COG & SOG Rapid Update : ref 2 bits @1, cog u16 @2 (1e-4 rad),
- * sog u16 @4 (0.01 m/s). COG magnétique ignoré. */
+ * sog u16 @4 (0.01 m/s). COG magnétique converti si la variation est connue : ignoré, la
+ * vitesse du bateau comptait pour nulle dans les CPA. */
 static void d129026(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len, uint64_t now)
 {
     (void)len;
     unsigned ref = d[1] & 0x3u, cog = u16(d + 2), sog = u16(d + 4);
     if (ref == 0 && ok_u16(cog)) SET(N2K_COG, cog * 1e-4);
+    else if (ref == 1 && ok_u16(cog)) set_from_mag(ctx, N2K_COG, cog * 1e-4, now);
     if (ok_u16(sog)) SET(N2K_SOG, sog * 0.01);
 }
 

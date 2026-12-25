@@ -1800,6 +1800,33 @@ static void test_wp_change(void)
     n2k_destroy(c);
 }
 
+/* Appareils réglés en magnétique : COG et cap convertis avec la variation, sans jamais
+ * remplacer une valeur vraie. */
+static void test_magnetic(void)
+{
+    const uint64_t now = 1000000;
+    n2k_ais_target t;
+    uint8_t d[8];
+    n2k_ctx *c = n2k_create();
+    own_pos(c, 46, -1, now);
+    ais_pos(c, 227000001, 46 + 1 / 60.0, -1, 0, 0, -1, now);        /* mouillé devant l'étrave */
+    own_cogsog(c, 358, 4, 1, now);
+    CHECK(n2k_get(c, N2K_COG, now, NULL) == N2K_NEVER);              /* variation inconnue */
+    memset(d, 0xFF, sizeof d);
+    put16(d + 1, (unsigned)lround(1 * DEG * 1e4));
+    put16(d + 5, (unsigned)lround(2 * DEG * 1e4));                   /* 2° Est */
+    d[7] = 0xFD;                                                    /* magnétique */
+    n2k_feed_frame(c, 0x09F11202u, d, 8, now);
+    CHECK_NEAR(get(c, N2K_HDG_TRUE, now), 3 * DEG, 1e-4);
+    own_cogsog(c, 358, 4, 1, now);
+    CHECK_NEAR(get(c, N2K_COG, now), 0, 2e-4);
+    CHECK(n2k_ais_threat(c, now, 926, 1200, 15 * 1852, NULL, 0, &t) == 2);
+    own_cogsog(c, 90, 4, 0, now + 100);                             /* valeur vraie : prioritaire */
+    own_cogsog(c, 358, 4, 1, now + 200);
+    CHECK_NEAR(get(c, N2K_COG, now + 200), 90 * DEG, 1e-4);
+    n2k_destroy(c);
+}
+
 int main(int argc, char **argv)
 {
     test_parse();
@@ -1816,6 +1843,7 @@ int main(int argc, char **argv)
     test_ais_still();
     test_ais_age();
     test_mob_pos_age();
+    test_magnetic();
     test_wp_change();
     test_two_sounders();
     test_ais_own_ship();
