@@ -365,6 +365,7 @@ int n2k_ais_distress(const n2k_ctx *ctx, uint64_t now, const uint32_t *skip, int
     int own = own_state(ctx, now, &lat, &lon, &ve, &vn);
     int best = 0, best_mob = 0;
     n2k_ais_target t, b;
+    b.range = NAN;
     for (int i = 0; i < N2K_AIS_MAX; i++) {
         const n2k_ais_slot *s = &ctx->ais[i];
         int kind = (fresh(s, now) || latched(s, now)) && !skipped(s->mmsi, skip, nskip) ? distress_kind(s, now) : 0;
@@ -381,7 +382,9 @@ int n2k_ais_distress(const n2k_ctx *ctx, uint64_t now, const uint32_t *skip, int
         }
         /* Homme à la mer (MOB AIS ou 127233) d'abord, puis la plus proche. */
         int mob = kind == 972 || kind == N2K_MOB_N2K;
-        if (!best || mob > best_mob || (mob == best_mob && own && t.range < b.range)) {
+        /* Une balise sans position (distance inconnue) passe après une balise située. */
+        int nearer = t.range < b.range || (isnan(b.range) && !isnan(t.range));
+        if (!best || mob > best_mob || (mob == best_mob && own && nearer)) {
             best = kind;
             best_mob = mob;
             b = t;
