@@ -1027,7 +1027,8 @@ class Dashboard {
 
     this.circleOk = false;
     c.save(); this.rot(boatRot);
-    if (this.core.vmgProfile(this.profile)) this.drawVmgCircle();
+    // Profil à la dernière TWS utilisée pour les cibles : plus de vent frais, plus de cercle.
+    if (this.v(this.iTgt) != null && this.core.vmgProfile(this.profile)) this.drawVmgCircle();
     this.drawOptimumTicks();
     c.restore();
 

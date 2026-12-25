@@ -188,7 +188,8 @@ void n2k_set_leeway_prior(n2k_ctx *ctx, double up, double up_sigma,
 /* Profil de VMG pour l'affichage : pct[k] = VMG polaire au TWA k° (0..180)
  * en % du VMG optimum de son allure (près si k < 90, portant sinon), à la TWS
  * utilisée pour les cibles. Valeurs ≤ 100, négatives ramenées à 0. Retourne 1
- * si disponible (polaire installée et TWS reçue), 0 sinon. */
+ * si disponible (polaire installée et TWS reçue), 0 sinon. La TWS peut être ancienne :
+ * à n'afficher que si N2K_TARGET_TWA, calculée en même temps, est fraîche. */
 int n2k_vmg_profile(const n2k_ctx *ctx, double pct[181]);
 
 /* Nom du WP de destination (129285, route/WP information), en UTF-8, terminé
