@@ -76,7 +76,23 @@ class LossAlarmTest {
 
     @Test fun autreSource() {
         run(60, true, true); run(35, true, false)
-        a.reset()
+        a.reset(now, 3000)
         assertEquals(listOf(NONE), run(60, true, false))
+    }
+
+    /** La position de l'ancienne source reste fraîche 3 s : la nouvelle, sans GPS, ne sonne pas. */
+    @Test fun autreSourceSansGps() {
+        run(60, true, true)
+        a.reset(now, 3000)
+        assertEquals(listOf(NONE), run(3, true, true))
+        assertEquals(listOf(NONE), run(600, true, false))
+    }
+
+    /** La nouvelle source a un GPS : sa perte est bien signalée. */
+    @Test fun autreSourceAvecGps() {
+        run(60, true, true)
+        a.reset(now, 3000)
+        assertEquals(listOf(NONE), run(5, true, true))
+        assertEquals(listOf(NONE, POSITION), run(35, true, false))
     }
 }

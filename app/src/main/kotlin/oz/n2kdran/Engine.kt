@@ -61,7 +61,8 @@ object Engine {
         val s = Settings(ctx)
         stopLinks()
         val h = hostOverride ?: s.host; val p = s.port
-        if (h != host || p != port) lossAlarm.reset() // autre source : surveillée dès sa 1re donnée
+        if (h != host || p != port)                   // autre source : surveillée dès sa 1re donnée
+            lossAlarm.reset(SystemClock.elapsedRealtime(), s.staleS * 1000L)
         host = h; port = p
         core.setStaleMs(s.staleS * 1000)
         core.setAisIgnoreStill(s.aisIgnoreStill)
@@ -94,7 +95,7 @@ object Engine {
         stopLinks()
         core.aisReset()                              // fin des alertes MOB mémorisées
         aisAcked.clear(); aisSkipped.clear()
-        lossAlarm.reset()
+        lossAlarm.reset(SystemClock.elapsedRealtime(), 0L)
         scope?.cancel()
         scope = null
         onStopped?.invoke()

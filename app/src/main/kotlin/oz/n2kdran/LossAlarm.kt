@@ -15,6 +15,7 @@ class LossAlarm {
     private val flow = LossWatch()
     private val pos = LossWatch()
     private var posOk = false                        // au tour précédent
+    private var posFrom = 0L                         // position ignorée jusque-là : elle peut venir de l'ancienne source
     private var flowLostT = 0L                       // dernier tour où le flux était perdu, 0 = jamais
     private var flowAcked = false
     private var posAcked = false
@@ -25,13 +26,20 @@ class LossAlarm {
     /** Ligne N2K reçue. */
     fun line(now: Long) = flow.line(now)
 
-    @Synchronized fun reset() {
+    /**
+     * Autre source, surveillée dès ses premières données. La dernière position de l'ancienne
+     * reste fraîche dans le cœur pendant `staleMs` : prise pour la première de la nouvelle,
+     * elle ferait sonner une source sans GPS.
+     */
+    @Synchronized fun reset(now: Long, staleMs: Long) {
         flow.reset(); pos.reset()
+        posFrom = now + staleMs
         posOk = false; flowLostT = 0L; flowAcked = false; posAcked = false; kind = Kind.NONE
     }
 
     /** À chaque tour de l'échantillonneur. `muted` : une alarme de détresse sonne, elle passe avant. */
-    @Synchronized fun update(now: Long, positionOk: Boolean, muted: Boolean): Kind {
+    @Synchronized fun update(now: Long, positionFresh: Boolean, muted: Boolean): Kind {
+        val positionOk = positionFresh && now > posFrom
         // Un tour en retard (processeur endormi, onglet caché) n'est pas une perte de position :
         // le silence part du premier tour où elle manque.
         if (posOk) pos.keep(now) else if (positionOk) pos.line(now)
