@@ -1756,6 +1756,20 @@ static void test_two_sounders(void)
     CHECK_NEAR(get(c, N2K_DEPTH, t + 4100), 3.0, 1e-9);     /* le sondeur muet est oublié (3 s) */
     CHECK(n2k_get(c, N2K_DEPTH, t + 7200, NULL) == N2K_STALE);
     n2k_destroy(c);
+
+    /* Un seul sondeur envoie un décalage : l'immersion réglée vaut pour l'autre.
+     * 3,4 + 0,5 = 3,9 m sous la surface, contre 3,2 + 0,5 = 3,7 m. */
+    static const double off[] = { NAN, 0, -0.8 };           /* absent, nul, vers la quille */
+    for (int i = 0; i < 3; i++) {
+        c = n2k_create();
+        n2k_set_transducer_depth(c, 0.5);
+        sounder(c, 20, 3.4, off[i], t);
+        sounder(c, 21, 3.2, 0.5, t + 100);
+        sounder(c, 20, 3.4, off[i], t + 200);
+        CHECK_NEAR(get(c, N2K_DEPTH, t + 200), 3.2, 1e-9);
+        CHECK_NEAR(get(c, N2K_DEPTH_OFFSET, t + 200), 0.5, 1e-9);
+        n2k_destroy(c);
+    }
 }
 
 /* 129284 vers le WP `id`, puis (name non nul) 129285 qui le nomme. */

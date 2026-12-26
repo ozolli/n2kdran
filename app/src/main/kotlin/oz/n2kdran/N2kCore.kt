@@ -49,6 +49,9 @@ class N2kCore : AutoCloseable {
     /** Cible AIS immobile (< 0,5 nœud) jamais dangereuse : pas d'alarme. */
     fun setAisIgnoreStill(on: Boolean) = use(Unit) { nativeSetAisIgnoreStill(it, on) }
 
+    /** Immersion du transducteur (m) : compare les sondeurs qui n'envoient pas de décalage positif. */
+    fun setTransducerDepth(m: Double) = use(Unit) { nativeSetTransducerDepth(it, m) }
+
     /** Profil de VMG (% de l'optimum de l'allure) pour TWA 0..180° ; false si indisponible. */
     fun vmgProfile(out: DoubleArray): Boolean = use(false) { nativeVmgProfile(it, out) }
 
@@ -136,6 +139,7 @@ class N2kCore : AutoCloseable {
         @JvmStatic private external fun nativeSetPolar(h: Long, text: ByteArray): String?
         @JvmStatic private external fun nativeSetStaleMs(h: Long, ms: Int)
         @JvmStatic private external fun nativeSetAisIgnoreStill(h: Long, on: Boolean)
+        @JvmStatic private external fun nativeSetTransducerDepth(h: Long, m: Double)
         @JvmStatic private external fun nativeStats(h: Long, out: LongArray)
         @JvmStatic private external fun nativeVmgProfile(h: Long, out: DoubleArray): Boolean
         @JvmStatic private external fun nativeWpName(h: Long, nowMs: Long): ByteArray?

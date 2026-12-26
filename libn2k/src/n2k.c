@@ -59,6 +59,11 @@ void n2k_set_ais_ignore_still(n2k_ctx *ctx, int on)
     ctx->ais_ignore_still = on != 0;
 }
 
+void n2k_set_transducer_depth(n2k_ctx *ctx, double m)
+{
+    ctx->transducer_m = m > 0 ? m : 0;
+}
+
 void n2k_set_polar(n2k_ctx *ctx, const n2k_polar *polar)
 {
     ctx->polar = polar;

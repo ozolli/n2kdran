@@ -140,7 +140,7 @@ static void d128267(n2k_ctx *ctx, int src, int pgn, const uint8_t *d, int len, u
         n2k_sounder *s = &ctx->sounder[i];
         if (!s->t || (now > s->t && now - s->t > ctx->stale_ms))
             continue;
-        double under = s->depth + (s->off > 0 ? s->off : 0);     /* sous la surface */
+        double under = s->depth + (s->off > 0 ? s->off : ctx->transducer_m);  /* sous la surface */
         if (!best || under < min) {
             best = s;
             min = under;

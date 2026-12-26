@@ -65,6 +65,7 @@ object Engine {
         host = h; port = p
         core.setStaleMs(s.staleS * 1000)
         core.setAisIgnoreStill(s.aisIgnoreStill)
+        core.setTransducerDepth(s.transducerDepth)
         aisCpaM = s.aisCpaNm * 1852.0
         aisTcpaS = s.aisTcpaMin * 60.0
         aisRangeM = s.aisRangeNm * 1852.0

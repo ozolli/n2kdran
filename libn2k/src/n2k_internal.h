@@ -96,6 +96,7 @@ struct n2k_ctx {
     double        tws_target;          /* TWS (m/s) utilisée pour les cibles, < 0 = aucune */
 
     n2k_sounder   sounder[N2K_SOUNDERS];
+    double        transducer_m;        /* immersion réglée, sondeurs sans décalage positif */
 
     /* Navigation : numéro du WP de destination (129284) et nom (129285). */
     int64_t       wp_dest;             /* -1 = inconnu */

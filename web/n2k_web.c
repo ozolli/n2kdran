@@ -65,6 +65,7 @@ EMSCRIPTEN_KEEPALIVE void w_set_stale(int ms)    { n2k_set_stale_ms(ctx, (uint32
 EMSCRIPTEN_KEEPALIVE int  w_vmg_profile(void)    { return n2k_vmg_profile(ctx, profile); }
 EMSCRIPTEN_KEEPALIVE void w_ais_reset(void)      { n2k_ais_reset(ctx); }
 EMSCRIPTEN_KEEPALIVE void w_ais_still(int on)    { n2k_set_ais_ignore_still(ctx, on); }
+EMSCRIPTEN_KEEPALIVE void w_transducer(double m) { n2k_set_transducer_depth(ctx, m); }
 
 /* Polaire : texte dans in_buf (`len` octets). Retourne NULL si OK, sinon le message. */
 EMSCRIPTEN_KEEPALIVE const char *w_set_polar(int len)
