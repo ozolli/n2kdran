@@ -56,6 +56,7 @@ class Core {
   }
   setStaleMs(ms) { this.M._w_set_stale(ms); }
   setAisIgnoreStill(on) { this.M._w_ais_still(on ? 1 : 0); }
+  setTransducerDepth(m) { this.M._w_transducer(m); }
 
   /** Installe une polaire (texte) ; null si OK, sinon le message d'erreur. */
   setPolar(text) {
@@ -316,6 +317,7 @@ const Engine = {
     const c = this.core;
     c.setStaleMs(Settings.get('staleS') * 1000);
     c.setAisIgnoreStill(Settings.get('aisStill'));
+    c.setTransducerDepth(Settings.get('transducerDepth'));
     this.aisCpaM = Settings.get('aisCpa') * 1852;
     this.aisTcpaS = Settings.get('aisTcpa') * 60;
     this.aisRangeM = Settings.get('aisRange') * 1852;

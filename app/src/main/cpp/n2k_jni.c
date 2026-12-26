@@ -150,6 +150,17 @@ Java_oz_n2kdran_N2kCore_nativeSetAisIgnoreStill(JNIEnv *env, jclass cls, jlong h
     pthread_mutex_unlock(&h->lock);
 }
 
+JNIEXPORT void JNICALL
+Java_oz_n2kdran_N2kCore_nativeSetTransducerDepth(JNIEnv *env, jclass cls, jlong hh, jdouble m)
+{
+    (void)env; (void)cls;
+    handle_t *h = H(hh);
+    CHECK_H(h, );
+    pthread_mutex_lock(&h->lock);
+    n2k_set_transducer_depth(h->ctx, m);
+    pthread_mutex_unlock(&h->lock);
+}
+
 /* Compteurs : lignes, rejetées, fp_ok, fp_abandonnés. */
 JNIEXPORT void JNICALL
 Java_oz_n2kdran_N2kCore_nativeStats(JNIEnv *env, jclass cls, jlong hh, jlongArray out)

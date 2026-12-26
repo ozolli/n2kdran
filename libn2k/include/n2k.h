@@ -262,6 +262,11 @@ int n2k_ais_threat(const n2k_ctx *ctx, uint64_t now_ms, double cpa_max, double t
  * alarme), même si le bateau se dirige vers elle. Défaut : 0. */
 void n2k_set_ais_ignore_still(n2k_ctx *ctx, int on);
 
+/* Immersion du transducteur (m, 0 par défaut), pour les sondeurs qui n'envoient pas de
+ * décalage positif. Sert seulement à comparer plusieurs sondeurs : N2K_DEPTH reste la
+ * profondeur mesurée, l'affichage y ajoute lui-même le décalage ou l'immersion. */
+void n2k_set_transducer_depth(n2k_ctx *ctx, double m);
+
 /* Balise de détresse active, homme à la mer d'abord, puis la plus proche : retourne le préfixe du MMSI (970
  * AIS-SART, 972 MOB, 974 EPIRB-AIS), ou N2K_MOB_N2K pour une alerte homme à la
  * mer reçue en 127233 (mmsi = identifiant de l'émetteur), 0 si aucune. Balises en
